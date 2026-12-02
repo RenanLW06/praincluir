@@ -347,6 +347,19 @@ class ImportacaoTests(BaseApi):
         self.assertEqual(existente.telefone, "8844444444")
         self.assertEqual(Crianca.objects.count(), 1)
 
+    def test_importacao_aceita_csv(self):
+        texto = (
+            "nome;data_nascimento;codigo_v;responsavel;telefone\n"
+            "Ana;10/03/2015;T800;Resp;8833333333\n"
+            "Bia;12/04/2016;T801;Resp;8833333334\n"
+        )
+        arquivo = SimpleUploadedFile("criancas.csv", texto.encode("cp1252"), content_type="text/csv")
+        resposta = self.admin_api.post(
+            "/api/importacao/criancas/?confirmar=1", {"arquivo": arquivo}, format="multipart")
+        self.assertEqual(resposta.status_code, 200)
+        self.assertTrue(resposta.json()["aplicado"])
+        self.assertEqual(Crianca.objects.filter(codigo_v__in=["T800", "T801"]).count(), 2)
+
     def test_previa_detalha_cada_linha(self):
         existente = self.crianca(1)
         linhas = [["Novo Nome", "01/01/2016", existente.codigo_v, "Responsavel", existente.telefone],

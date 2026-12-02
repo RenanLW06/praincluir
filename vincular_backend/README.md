@@ -52,7 +52,7 @@ O monitor é ligado às turmas pela sala (`sala.profissional`).
 | `/api/presencas/` | consulta/edição de presenças individuais |
 | `/api/ocorrencias/` | comentários/ocorrências por criança |
 | `/api/auditoria/` | log somente leitura (admin). Filtros: `tabela`, `registro_id`, `usuario_id`, `acao`, `data_hora__gte/lte` |
-| `POST /api/importacao/criancas/` | planilha `.xlsx` no campo `arquivo`. Sem `?confirmar=1` só mostra a prévia |
+| `POST /api/importacao/criancas/` | planilha `.xlsx` ou `.csv` no campo `arquivo`. Sem `?confirmar=1` só mostra a prévia |
 | `GET /api/importacao/criancas/modelo/` | baixa a planilha-modelo |
 | `GET /api/exportacao/criancas/` | exporta o cadastro (admin) |
 | `GET /api/exportacao/presencas/?inicio=&fim=` | exporta a frequência do período |
@@ -61,6 +61,7 @@ Situações de presença: `presente`, `ausente`, `ausente_justificada` (justific
 
 ## Importação
 
+Formatos: `.xlsx` ou `.csv` (separador `;` ou `,`; UTF-8 ou o padrão do Excel em português).
 Colunas: `nome`, `data_nascimento`, `codigo_v`, `responsavel`, `telefone`, `codigo_rm` (opcional), `distrito` (opcional).
 O cabeçalho aceita acentos e variações ("Código V", "Nome do responsável"...). A chave é o **Código V**:
 existente é atualizado, novo é criado. Células vazias não apagam dados já cadastrados.

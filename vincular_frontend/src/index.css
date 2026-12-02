@@ -1,5 +1,24 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+
+  /* Vermelho-tijolo da plataforma */
+  --color-marca-50: #fdf3f0;
+  --color-marca-100: #fbe6e0;
+  --color-marca-200: #f5cbc1;
+  --color-marca-600: #a93429;
+  --color-marca-700: #8f2b22;
+
+  --color-fundo: #f4f2f0;
+  --color-borda: #e9e5e2;
+  --color-laranja: #e8702a;
+}
+
 html {
   -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: var(--color-fundo);
 }

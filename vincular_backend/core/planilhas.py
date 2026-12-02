@@ -1,4 +1,5 @@
 """Leitura, validação e geração de planilhas (sem dependência do Django)."""
+import csv
 import datetime as dt
 import io
 import re
@@ -60,17 +61,47 @@ def _data(valor):
     raise ValueError(f"data inválida: {texto!r}")
 
 
-def ler_linhas(arquivo):
-    """Retorna [(numero_da_linha, {coluna: valor_bruto})] a partir de um .xlsx."""
+def _linhas_xlsx(conteudo):
     try:
-        planilha = load_workbook(arquivo, read_only=True, data_only=True)
+        planilha = load_workbook(io.BytesIO(conteudo), read_only=True, data_only=True)
     except Exception as exc:  # arquivo corrompido ou formato errado
-        raise ErroPlanilha("Não foi possível ler o arquivo. Envie uma planilha .xlsx válida.") from exc
+        raise ErroPlanilha("Não foi possível ler o arquivo. Envie uma planilha .xlsx ou .csv válida.") from exc
+    return planilha.active.iter_rows(values_only=True)
 
-    linhas = planilha.active.iter_rows(values_only=True)
+
+def _linhas_csv(conteudo):
+    """CSV do Excel brasileiro (";" e cp1252) ou padrão ("," e UTF-8)."""
+    for codificacao in ("utf-8-sig", "cp1252"):
+        try:
+            texto = conteudo.decode(codificacao)
+            break
+        except UnicodeDecodeError:
+            continue
+    else:  # pragma: no cover - cp1252 decodifica quase tudo
+        raise ErroPlanilha("Não foi possível ler o CSV: codificação de texto desconhecida.")
+    primeira = next((linha for linha in texto.splitlines() if linha.strip()), "")
+    try:
+        separador = csv.Sniffer().sniff(primeira, delimiters=";,\t").delimiter
+    except csv.Error:
+        separador = ";" if ";" in primeira else ","
+    return csv.reader(io.StringIO(texto, newline=""), delimiter=separador)
+
+
+def ler_linhas(arquivo):
+    """Retorna [(numero_da_linha, {coluna: valor_bruto})] a partir de um .xlsx ou .csv."""
+    conteudo = arquivo.read()
+    nome = (getattr(arquivo, "name", "") or "").lower()
+    if conteudo.startswith(b"PK"):  # .xlsx é um arquivo zip
+        linhas = _linhas_xlsx(conteudo)
+    elif nome.endswith(".csv") or not nome.endswith(".xlsx"):
+        linhas = _linhas_csv(conteudo)
+    else:
+        raise ErroPlanilha("Não foi possível ler o arquivo. Envie uma planilha .xlsx ou .csv válida.")
+
     cabecalho = None
     resultado = []
     for numero, valores in enumerate(linhas, start=1):
+        valores = tuple(valores)
         if cabecalho is None:
             if not any(v not in (None, "") for v in valores):
                 continue

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { api, textoDoErro } from "./api.ts";
+import { Cabecalho } from "./Layout.tsx";
 import {
   dataValida, formatarData, hojeISO, nomeDoDia, rotuloTurma, somarDias, turmasDoDia,
 } from "./calendario.ts";
@@ -21,7 +22,7 @@ const OPCOES: { valor: Situacao; rotulo: string; ativo: string }[] = [
   },
 ];
 
-const BOTAO_INATIVO = "border-slate-300 bg-white text-slate-700 hover:bg-slate-100";
+const BOTAO_INATIVO = "border-stone-300 bg-white text-stone-700 hover:bg-stone-100";
 
 interface LinhaProps {
   item: ItemChamada;
@@ -37,8 +38,8 @@ function LinhaCrianca({ item, situacao, justificativa, desabilitado, aoEscolher,
     <li className="space-y-3 px-4 py-3">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="font-medium text-slate-900">{item.nome}</p>
-          <p className="text-xs text-slate-500">Código V: {item.codigo_v}</p>
+          <p className="font-medium text-stone-900">{item.nome}</p>
+          <p className="text-xs text-stone-500">Código V: {item.codigo_v}</p>
         </div>
         {item.realocada && (
           <span className="rounded-full bg-purple-100 px-2 py-0.5 text-xs font-medium text-purple-700">
@@ -55,7 +56,7 @@ function LinhaCrianca({ item, situacao, justificativa, desabilitado, aoEscolher,
             disabled={desabilitado}
             aria-pressed={situacao === opcao.valor}
             onClick={() => aoEscolher(opcao.valor)}
-            className={`rounded-lg border px-2 py-2.5 text-sm font-semibold disabled:opacity-60 ${
+            className={`rounded-xl border px-2 py-2.5 text-sm font-semibold disabled:opacity-60 ${
               situacao === opcao.valor ? opcao.ativo : BOTAO_INATIVO
             }`}
           >
@@ -72,7 +73,7 @@ function LinhaCrianca({ item, situacao, justificativa, desabilitado, aoEscolher,
           rows={2}
           placeholder="Motivo da ausência (obrigatório)"
           aria-label={`Justificativa de ${item.nome}`}
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200"
+          className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200"
         />
       )}
     </li>
@@ -220,11 +221,15 @@ export default function TelaChamada() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Chamada</h1>
+      <Cabecalho
+        eyebrow="Frequência"
+        titulo="Presença"
+        subtitulo="Registre a frequência e as faltas das turmas."
+      />
 
-      <section className="space-y-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+      <section className="space-y-3 rounded-2xl bg-white p-4 shadow-sm border border-borda">
         <div>
-          <label htmlFor="data-chamada" className="block text-sm font-medium text-slate-700">
+          <label htmlFor="data-chamada" className="block text-sm font-medium text-stone-700">
             Data
           </label>
           <div className="mt-1 flex items-center gap-2">
@@ -232,7 +237,7 @@ export default function TelaChamada() {
               type="button"
               onClick={() => trocarData(somarDias(data, -1))}
               aria-label="Dia anterior"
-              className="rounded-lg border border-slate-300 px-3 py-2 text-lg hover:bg-slate-100"
+              className="rounded-xl border border-stone-300 px-3 py-2 text-lg hover:bg-stone-100"
             >
               ‹
             </button>
@@ -241,26 +246,26 @@ export default function TelaChamada() {
               type="date"
               value={data}
               onChange={(e) => trocarData(e.target.value)}
-              className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-base focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
+              className="min-w-0 flex-1 rounded-xl border border-stone-300 px-3 py-2 text-base focus:border-marca-600 focus:outline-none focus:ring-2 focus:ring-marca-200"
             />
             <button
               type="button"
               onClick={() => trocarData(somarDias(data, 1))}
               aria-label="Dia seguinte"
-              className="rounded-lg border border-slate-300 px-3 py-2 text-lg hover:bg-slate-100"
+              className="rounded-xl border border-stone-300 px-3 py-2 text-lg hover:bg-stone-100"
             >
               ›
             </button>
             <button
               type="button"
               onClick={() => trocarData(hojeISO())}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-100"
+              className="rounded-xl border border-stone-300 px-3 py-2 text-sm font-medium hover:bg-stone-100"
             >
               Hoje
             </button>
           </div>
           {dataValida(data) && (
-            <p className="mt-1 text-sm capitalize text-slate-500">
+            <p className="mt-1 text-sm text-stone-500 first-letter:uppercase">
               {nomeDoDia(data)}, {formatarData(data)}
             </p>
           )}
@@ -268,14 +273,14 @@ export default function TelaChamada() {
 
         {turmasDia.length > 0 && (
           <div>
-            <label htmlFor="turma-chamada" className="block text-sm font-medium text-slate-700">
+            <label htmlFor="turma-chamada" className="block text-sm font-medium text-stone-700">
               Turma
             </label>
             <select
               id="turma-chamada"
               value={turmaId ?? ""}
               onChange={(e) => trocarTurma(Number(e.target.value))}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
+              className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-base focus:border-marca-600 focus:outline-none focus:ring-2 focus:ring-marca-200"
             >
               {turmasDia.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -287,10 +292,10 @@ export default function TelaChamada() {
         )}
       </section>
 
-      {carregandoBase && <p className="text-sm text-slate-500">Carregando turmas...</p>}
+      {carregandoBase && <p className="text-sm text-stone-500">Carregando turmas...</p>}
 
       {!carregandoBase && turmasDia.length === 0 && (
-        <p className="rounded-xl bg-white px-4 py-6 text-center text-slate-600 shadow-sm ring-1 ring-slate-200">
+        <p className="rounded-xl bg-white px-4 py-6 text-center text-stone-600 shadow-sm border border-borda">
           Nenhuma turma sua tem aula neste dia. Escolha outra data.
         </p>
       )}
@@ -307,9 +312,9 @@ export default function TelaChamada() {
       )}
 
       {chamada && (
-        <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
-            <p className="text-sm text-slate-600">
+        <section className="overflow-hidden rounded-2xl bg-white shadow-sm border border-borda">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 px-4 py-3">
+            <p className="text-sm text-stone-600">
               <strong className="text-green-700">{resumo.presentes}</strong> presentes ·{" "}
               <strong className="text-red-700">{resumo.ausentes}</strong> ausentes ·{" "}
               <strong className="text-amber-600">{resumo.justificadas}</strong> justificadas ·{" "}
@@ -319,16 +324,16 @@ export default function TelaChamada() {
               type="button"
               disabled={ocupado || resumo.pendentes === 0}
               onClick={() => setRascunhos(marcarPendentesComoPresentes(rascunhos))}
-              className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+              className="rounded-xl border border-stone-300 px-3 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
             >
               Marcar o restante como presente
             </button>
           </div>
 
           {itens.length === 0 ? (
-            <p className="px-4 py-6 text-center text-slate-600">Nenhuma criança nesta turma neste dia.</p>
+            <p className="px-4 py-6 text-center text-stone-600">Nenhuma criança nesta turma neste dia.</p>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-stone-100">
               {itens.map((item) => (
                 <LinhaCrianca
                   key={item.crianca}
@@ -346,19 +351,19 @@ export default function TelaChamada() {
       )}
 
       {chamada && itens.length > 0 && (
-        <div className="sticky bottom-0 -mx-4 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur">
+        <div className="sticky bottom-0 -mx-4 border-t border-borda bg-white/95 px-4 py-3 backdrop-blur md:-mx-10 md:px-10">
           <button
             type="button"
             onClick={() => void salvar()}
             disabled={ocupado || !alterado}
-            className="w-full rounded-lg bg-blue-600 px-4 py-3 text-base font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+            className="w-full rounded-xl bg-marca-600 px-4 py-3 text-base font-semibold text-white hover:bg-marca-700 disabled:opacity-50"
           >
             {salvando ? "Salvando..." : alterado ? "Salvar chamada" : "Nada para salvar"}
           </button>
         </div>
       )}
 
-      {carregando && !chamada && <p className="text-sm text-slate-500">Carregando chamada...</p>}
+      {carregando && !chamada && <p className="text-sm text-stone-500">Carregando chamada...</p>}
     </div>
   );
 }

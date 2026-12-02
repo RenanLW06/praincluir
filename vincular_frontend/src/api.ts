@@ -1,6 +1,7 @@
 import { mensagemDeErro } from "./erros.ts";
 import type {
-  ChamadaDia, Crianca, DiaTurma, Pagina, RegistroChamada, ResultadoImportacao, Sessao, Turma,
+  ChamadaDia, Crianca, DiaTurma, Pagina, RegistroAuditoria, RegistroChamada, ResultadoImportacao,
+  ResumoOperacao, Sessao, Turma,
 } from "./tipos.ts";
 
 // Em desenvolvimento, "/api" é repassado ao Django pelo Vite (veja vite.config.ts).
@@ -112,6 +113,18 @@ async function requisicao<T>(caminho: string, opcoes: Opcoes = {}): Promise<T> {
   return dados as T;
 }
 
+async function contar(caminho: string): Promise<number> {
+  const pagina = await requisicao<Pagina<unknown>>(caminho);
+  return pagina.count;
+}
+
+async function nomesPorId(caminho: string): Promise<Record<number, string>> {
+  const pagina = await requisicao<Pagina<{ id: number; nome: string }>>(caminho);
+  const nomes: Record<number, string> = {};
+  for (const item of pagina.results) nomes[item.id] = item.nome;
+  return nomes;
+}
+
 /** Baixa um arquivo da API (com o token) e oferece para salvar no computador. */
 async function baixar(caminho: string, nomePadrao: string): Promise<void> {
   const resposta = await enviar(caminho, {}, "*/*");
@@ -210,5 +223,29 @@ export const api = {
       metodo: "POST",
       corpo: { data, registros },
     });
+  },
+
+  // ------------------------------------------------ visão geral (painel)
+  async resumo(hoje: string): Promise<ResumoOperacao> {
+    const [criancas, salas, turmas, presencasHoje] = await Promise.all([
+      contar("/criancas/?ativo=true&page_size=1"),
+      contar("/salas/?ativa=true&page_size=1"),
+      contar("/turmas/?page_size=1"),
+      contar(`/presencas/?data=${hoje}&situacao=presente&page_size=1`),
+    ]);
+    return { criancas, salas, turmas, presencasHoje };
+  },
+
+  async atividadeRecente(): Promise<RegistroAuditoria[]> {
+    const pagina = await requisicao<Pagina<RegistroAuditoria>>("/auditoria/?page_size=8");
+    return pagina.results;
+  },
+
+  nomesUsuarios(): Promise<Record<number, string>> {
+    return nomesPorId("/usuarios/?page_size=500");
+  },
+
+  nomesCriancas(): Promise<Record<number, string>> {
+    return nomesPorId("/criancas/?page_size=500");
   },
 };
