@@ -44,8 +44,8 @@ O monitor é ligado às turmas pela sala (`sala.profissional`).
 |---|---|
 | `/api/criancas/` | CRUD (admin escreve). Filtros: `?search=`, `?ativo=`, `?distrito=`, `?sem_turma=1` |
 | `/api/criancas/{id}/historico/` | histórico completo da criança (admin) |
-| `/api/salas/`, `/api/dias-turma/`, `/api/turmas/` | estrutura; a turma mostra `ocupadas` |
-| `/api/matriculas/` | matrícula; encerre com `PATCH {"data_fim": "..."}`; `?ativa=1` |
+| `/api/salas/`, `/api/dias-turma/`, `/api/turmas/` | estrutura; a turma mostra `ocupadas`. Sala: nome único e monitor ativo. Turma: depois de criada só muda a `capacidade` (nunca abaixo das matrículas ativas); com matrículas/presenças não pode ser excluída |
+| `/api/matriculas/` | matrícula (criança precisa estar ativa); encerre com `PATCH {"data_fim": "..."}`; `?ativa=1` |
 | `/api/realocacoes/` | realocação de um dia (somente administrador) |
 | `/api/turmas/{id}/chamada/?data=AAAA-MM-DD` | **GET** lista de chamada do dia (matriculados − realocados p/ fora + realocados p/ dentro) |
 | `/api/turmas/{id}/chamada/` | **POST** `{"data": "...", "registros": [{"crianca": 1, "situacao": "presente"}]}` grava a chamada inteira |

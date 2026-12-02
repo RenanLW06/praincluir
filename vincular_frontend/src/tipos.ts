@@ -116,3 +116,29 @@ export interface ResultadoImportacao {
   avisos?: number;
   mensagem: string;
 }
+
+export interface Sala {
+  id: number;
+  nome: string;
+  profissional: number | null; // monitor responsável
+  profissional_nome: string | null;
+  ativa: boolean;
+}
+
+export interface Matricula {
+  id: number;
+  crianca: number;
+  crianca_nome: string;
+  crianca_codigo_v: string;
+  turma: number;
+  data_inicio: string;
+  data_fim: string | null;
+}
+
+export interface UsuarioResumo {
+  id: number;
+  nome: string;
+  login: string;
+  perfil: Perfil;
+  ativo: boolean;
+}

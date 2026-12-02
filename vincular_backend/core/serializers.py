@@ -5,7 +5,7 @@ from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
 from .models import (
-    Auditoria, Crianca, DiaTurma, Matricula, Ocorrencia, Presenca,
+    Auditoria, Crianca, DiaTurma, Matricula, Ocorrencia, Perfil, Presenca,
     Realocacao, Sala, Situacao, Turma, Usuario,
 )
 from .permissions import eh_administrador
@@ -116,10 +116,28 @@ class CriancaMonitorSerializer(CriancaSerializer):
 
 class SalaSerializer(serializers.ModelSerializer):
     profissional_nome = serializers.CharField(source="profissional.nome", read_only=True, default=None)
+    nome = serializers.CharField(max_length=150, validators=[])
 
     class Meta:
         model = Sala
         fields = ["id", "nome", "profissional", "profissional_nome", "ativa"]
+
+    def validate_nome(self, valor):
+        valor = " ".join(valor.split())
+        if not valor:
+            raise serializers.ValidationError("Informe o nome da sala.")
+        repetida = Sala.objects.filter(nome__iexact=valor)
+        if self.instance is not None:
+            repetida = repetida.exclude(pk=self.instance.pk)
+        if repetida.exists():
+            raise serializers.ValidationError("Já existe uma sala com este nome.")
+        return valor
+
+    def validate_profissional(self, usuario):
+        # O monitor da sala é quem faz a chamada das turmas dela.
+        if usuario is not None and (usuario.perfil != Perfil.MONITOR or not usuario.ativo):
+            raise serializers.ValidationError("Escolha um monitor ativo.")
+        return usuario
 
 
 class DiaTurmaSerializer(serializers.ModelSerializer):
@@ -132,17 +150,53 @@ class TurmaSerializer(serializers.ModelSerializer):
     sala_nome = serializers.CharField(source="sala.nome", read_only=True)
     ocupadas = serializers.IntegerField(read_only=True)
 
+    IDENTIDADE = ("sala", "letra", "horario", "tempo", "ano")
+
     class Meta:
         model = Turma
         fields = ["id", "sala", "sala_nome", "letra", "horario", "tempo", "capacidade", "ano", "ocupadas"]
 
+    def validate(self, attrs):
+        if self.instance is not None:
+            # Sala, dia, horário, tempo e ano identificam a turma (presenças e matrículas dependem disso).
+            for campo in self.IDENTIDADE:
+                if campo in attrs and attrs[campo] != getattr(self.instance, campo):
+                    raise serializers.ValidationError(
+                        {campo: "Não é possível mudar sala, dia, horário, tempo ou ano de uma turma. Crie outra turma."})
+            capacidade = attrs.get("capacidade")
+            if capacidade is not None:
+                ocupadas = self.instance.matriculas.filter(data_fim__isnull=True).count()
+                if capacidade < ocupadas:
+                    raise serializers.ValidationError(
+                        {"capacidade": f"A turma já tem {ocupadas} criança(s) matriculada(s); a capacidade não pode ser menor."})
+        return attrs
+
 
 class MatriculaSerializer(serializers.ModelSerializer):
     crianca_nome = serializers.CharField(source="crianca.nome", read_only=True)
+    crianca_codigo_v = serializers.CharField(source="crianca.codigo_v", read_only=True)
 
     class Meta:
         model = Matricula
-        fields = ["id", "crianca", "crianca_nome", "turma", "data_inicio", "data_fim"]
+        fields = ["id", "crianca", "crianca_nome", "crianca_codigo_v", "turma", "data_inicio", "data_fim"]
+
+    def validate_crianca(self, crianca):
+        if self.instance is None and not crianca.ativo:
+            raise serializers.ValidationError("Esta criança está desligada. Reative o cadastro antes de matricular.")
+        return crianca
+
+    def validate(self, attrs):
+        if self.instance is not None:
+            # Depois de criada, a matrícula só pode ser encerrada (data_fim).
+            for campo in ("crianca", "turma", "data_inicio"):
+                if campo in attrs and attrs[campo] != getattr(self.instance, campo):
+                    raise serializers.ValidationError(
+                        {campo: "Só é possível encerrar a matrícula (data de fim)."})
+        inicio = attrs.get("data_inicio", getattr(self.instance, "data_inicio", None)) or timezone.localdate()
+        fim = attrs.get("data_fim")
+        if fim is not None and fim < inicio:
+            raise serializers.ValidationError({"data_fim": "A data de fim não pode ser antes do início da matrícula."})
+        return attrs
 
 
 class RealocacaoSerializer(serializers.ModelSerializer):

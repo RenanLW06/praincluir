@@ -20,6 +20,8 @@ test("hash válido abre a página; inválido, indisponível ou proibido volta ao
   assert.equal(paginaDoHash("#/criancas", "administrador"), "criancas"); // módulo agora disponível
   assert.equal(paginaDoHash("#/importacao", "administrador"), "importacao");
   assert.equal(paginaDoHash("#/importacao", "monitor"), "presenca"); // só administrador importa
+  assert.equal(paginaDoHash("#/salas", "administrador"), "salas");
+  assert.equal(paginaDoHash("#/salas", "monitor"), "presenca");
   assert.equal(paginaDoHash("#/qualquer", "monitor"), "presenca");
   assert.equal(paginaDoHash("", "administrador"), "visao");
 });

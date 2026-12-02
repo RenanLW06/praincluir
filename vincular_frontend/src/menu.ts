@@ -30,7 +30,7 @@ export interface ItemMenu {
 export const MENU: ItemMenu[] = [
   { id: "visao", rotulo: "Visão geral", icone: "painel", descricao: "Indicadores e atividade recente", disponivel: true, perfis: ["administrador"] },
   { id: "criancas", rotulo: "Crianças", icone: "crianca", descricao: "Consultar e editar cadastros", disponivel: true, perfis: ["administrador", "monitor"] },
-  { id: "salas", rotulo: "Salas e turmas", icone: "salas", descricao: "Organizar vínculos", disponivel: false, perfis: ["administrador"] },
+  { id: "salas", rotulo: "Salas e turmas", icone: "salas", descricao: "Salas, turmas e matrículas", disponivel: true, perfis: ["administrador"] },
   { id: "presenca", rotulo: "Presença", icone: "presenca", descricao: "Registrar frequência e faltas", disponivel: true, perfis: ["administrador", "monitor"] },
   { id: "monitores", rotulo: "Monitores", icone: "monitores", descricao: "Gerenciar acessos", disponivel: false, perfis: ["administrador"] },
   { id: "importacao", rotulo: "Importação", icone: "importacao", descricao: "Enviar planilhas Excel ou CSV", disponivel: true, perfis: ["administrador"] },

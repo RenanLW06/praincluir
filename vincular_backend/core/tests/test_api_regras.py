@@ -192,6 +192,53 @@ class MatriculaTests(BaseApi):
         self.assertIn("neste tempo", str(resposta.json()))
 
 
+class SalaTurmaTests(BaseApi):
+    def test_sala_nome_unico_e_profissional_monitor(self):
+        resposta = self.admin_api.post("/api/salas/", {"nome": "  Sala   Teste "}, format="json")
+        self.assertEqual(resposta.status_code, 400)
+        self.assertEqual(resposta.json()["nome"], ["Já existe uma sala com este nome."])
+        resposta = self.admin_api.post("/api/salas/", {"nome": "Nova", "profissional": self.admin.pk}, format="json")
+        self.assertEqual(resposta.status_code, 400)
+        resposta = self.admin_api.post(
+            "/api/salas/", {"nome": "  Nova   Sala ", "profissional": self.monitor.pk}, format="json")
+        self.assertEqual(resposta.status_code, 201, resposta.content)
+        self.assertEqual(resposta.json()["nome"], "Nova Sala")
+
+    def test_turma_so_muda_capacidade_e_nao_abaixo_das_matriculas(self):
+        for numero in range(3):
+            self.matricular(self.crianca(numero), self.a_d1_t1)
+        url = f"/api/turmas/{self.a_d1_t1.pk}/"
+        self.assertEqual(self.admin_api.patch(url, {"horario": "D2"}, format="json").status_code, 400)
+        self.assertEqual(self.admin_api.patch(url, {"capacidade": 2}, format="json").status_code, 400)
+        resposta = self.admin_api.patch(url, {"capacidade": 8}, format="json")
+        self.assertEqual(resposta.status_code, 200, resposta.content)
+        self.assertEqual(resposta.json()["capacidade"], 8)
+
+    def test_turma_com_matricula_nao_pode_ser_excluida(self):
+        self.matricular(self.crianca(1), self.a_d1_t1)
+        resposta = self.admin_api.delete(f"/api/turmas/{self.a_d1_t1.pk}/")
+        self.assertEqual(resposta.status_code, 400)
+        self.assertIn("Não é possível excluir", resposta.json()["detail"])
+        vazia = self.turma(self.sala, "B", "D1", 1)
+        self.assertEqual(self.admin_api.delete(f"/api/turmas/{vazia.pk}/").status_code, 204)
+
+    def test_matricula_encerrada_e_crianca_desligada(self):
+        c = self.crianca(1)
+        resposta = self.matricular_api(c, self.a_d1_t1)
+        self.assertEqual(resposta.status_code, 201, resposta.content)
+        self.assertEqual(resposta.json()["crianca_codigo_v"], c.codigo_v)
+        url = f"/api/matriculas/{resposta.json()['id']}/"
+        self.assertEqual(self.admin_api.patch(url, {"data_fim": "2025-12-31"}, format="json").status_code, 400)
+        self.assertEqual(self.admin_api.patch(url, {"turma": self.a_d1_t1.pk + 999}, format="json").status_code, 400)
+        self.assertEqual(self.admin_api.patch(url, {"data_fim": "2026-06-30"}, format="json").status_code, 200)
+        desligada = self.crianca(2)
+        desligada.ativo = False
+        desligada.save()
+        resposta = self.matricular_api(desligada, self.a_d1_t1)
+        self.assertEqual(resposta.status_code, 400)
+        self.assertIn("desligada", str(resposta.json()))
+
+
 class ChamadaTests(BaseApi):
     def test_chamada_recusa_data_fora_do_dia_da_turma(self):
         resposta = self.chamada(self.admin_api, self.a_d1_t1, DOMINGO)

@@ -213,7 +213,7 @@ class TurmaViewSet(BaseViewSet):
 
 
 class MatriculaViewSet(BaseViewSet):
-    queryset = Matricula.objects.select_related("crianca", "turma")
+    queryset = Matricula.objects.select_related("crianca", "turma").order_by("crianca__nome")
     serializer_class = MatriculaSerializer
     permission_classes = [EhAdministrador]
     filterset_fields = ["crianca", "turma"]
