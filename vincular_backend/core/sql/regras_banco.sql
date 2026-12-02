@@ -25,6 +25,52 @@ CREATE TRIGGER trg_crianca_codigo_v
     FOR EACH ROW EXECUTE FUNCTION fn_codigo_v_imutavel();
 
 -- ---------------------------------------------------------------------
+-- Código V gerado pelo sistema: V0001, V0002, ... (acima de 9999: V10000).
+-- Se o cadastro chegar sem Código V, o banco gera o próximo número.
+-- A sequência é ajustada a cada migrate para ficar acima do maior "V<número>"
+-- já existente, e o gatilho pula números que alguém tenha usado à mão.
+-- ---------------------------------------------------------------------
+CREATE SEQUENCE IF NOT EXISTS seq_codigo_v;
+
+SELECT setval('seq_codigo_v', GREATEST(
+    (SELECT last_value FROM seq_codigo_v),
+    COALESCE((SELECT max(substring(codigo_v FROM 2)::BIGINT)
+              FROM crianca WHERE codigo_v ~ '^V[0-9]{1,15}$'), 0),
+    1
+), (SELECT is_called FROM seq_codigo_v)
+   OR EXISTS (SELECT 1 FROM crianca WHERE codigo_v ~ '^V[0-9]{1,15}$'));
+
+CREATE OR REPLACE FUNCTION fn_proximo_codigo_v() RETURNS TEXT AS $$
+DECLARE
+    n      BIGINT;
+    codigo TEXT;
+BEGIN
+    LOOP
+        n := nextval('seq_codigo_v');
+        codigo := 'V' || CASE WHEN n < 10000 THEN lpad(n::TEXT, 4, '0') ELSE n::TEXT END;
+        EXIT WHEN NOT EXISTS (SELECT 1 FROM crianca WHERE codigo_v = codigo);
+    END LOOP;
+    RETURN codigo;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION fn_gerar_codigo_v() RETURNS trigger AS $$
+BEGIN
+    IF NEW.codigo_v IS NULL OR btrim(NEW.codigo_v) = '' THEN
+        NEW.codigo_v := fn_proximo_codigo_v();
+    ELSE
+        NEW.codigo_v := btrim(NEW.codigo_v);
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_crianca_gerar_codigo_v ON crianca;
+CREATE TRIGGER trg_crianca_gerar_codigo_v
+    BEFORE INSERT ON crianca
+    FOR EACH ROW EXECUTE FUNCTION fn_gerar_codigo_v();
+
+-- ---------------------------------------------------------------------
 -- Matrícula: capacidade, D1/D2 e conflito de horário.
 -- Realocação NÃO passa por aqui (pode exceder a capacidade).
 -- ---------------------------------------------------------------------

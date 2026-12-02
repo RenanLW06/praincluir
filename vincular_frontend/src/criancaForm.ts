@@ -27,7 +27,8 @@ export const ROTULOS_CAMPOS: Record<string, string> = {
   foto: "Foto",
 };
 
-const OBRIGATORIOS: CampoForm[] = ["nome", "data_nascimento", "codigo_v", "responsavel", "telefone"];
+// O Código V não é obrigatório: em branco, o sistema gera o próximo (V0001, V0002...).
+const OBRIGATORIOS: CampoForm[] = ["nome", "data_nascimento", "responsavel", "telefone"];
 const OPCIONAIS: CampoForm[] = ["codigo_rm", "distrito"];
 const TEXTOS: CampoForm[] = ["nome", "data_nascimento", "codigo_v", "responsavel", "telefone", "codigo_rm", "distrito"];
 
@@ -85,6 +86,7 @@ export function camposAlterados(form: FormCrianca, original: Crianca | null): Re
   for (const campo of TEXTOS) {
     if (base && campo === "codigo_v") continue;
     const valor = normalizar(campo, form[campo] as string);
+    if (campo === "codigo_v" && valor === "") continue; // vazio: o sistema gera
     if (!base || valor !== normalizar(campo, base[campo] as string)) saida[campo] = valor;
   }
   if (!base || form.ativo !== base.ativo) saida.ativo = form.ativo;

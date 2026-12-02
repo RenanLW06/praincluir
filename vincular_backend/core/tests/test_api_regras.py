@@ -8,7 +8,7 @@ import tempfile
 from datetime import date
 
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import DatabaseError, transaction
+from django.db import DatabaseError, connection, transaction
 from django.test import TestCase, override_settings
 from openpyxl import Workbook
 from rest_framework.test import APIClient
@@ -27,6 +27,9 @@ INICIO = date(2026, 1, 1)
 
 class BaseApi(TestCase):
     def setUp(self):
+        # A sequência do Código V não volta atrás com o rollback de cada teste; recomeça aqui.
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT setval('seq_codigo_v', 1, false)")
         for numero, letra in enumerate("ABCDE", start=1):
             DiaTurma.objects.create(letra=letra, dia_semana=numero)
         self.admin = Usuario.objects.create_user(
@@ -125,6 +128,26 @@ class CadastroTests(BaseApi):
         self.matricular(c, self.a_d1_t1)
         resposta = self.monitor_api.patch(f"/api/criancas/{c.pk}/", {"nome": "X"}, format="json")
         self.assertEqual(resposta.status_code, 403)
+
+    def test_codigo_v_gerado_quando_vem_vazio(self):
+        corpo = {"nome": "Sem Codigo", "data_nascimento": "2017-02-02",
+                 "responsavel": "Resp", "telefone": "8811111111"}
+        Crianca.objects.create(nome="Manual", data_nascimento=date(2016, 1, 1), codigo_v="V0002",
+                               responsavel="R", telefone="8800000000")
+        primeira = self.admin_api.post("/api/criancas/", corpo, format="json")
+        segunda = self.admin_api.post("/api/criancas/", {**corpo, "codigo_v": "  "}, format="json")
+        self.assertEqual(primeira.status_code, 201, primeira.content)
+        self.assertEqual(segunda.status_code, 201, segunda.content)
+        # Continua a sequência e pula o V0002 que já foi usado à mão.
+        self.assertEqual(primeira.json()["codigo_v"], "V0001")
+        self.assertEqual(segunda.json()["codigo_v"], "V0003")
+        self.assertEqual(Crianca.objects.get(pk=segunda.json()["id"]).codigo_v, "V0003")
+
+    def test_codigo_v_informado_continua_valendo(self):
+        corpo = {"nome": "Com Codigo", "data_nascimento": "2017-02-02", "codigo_v": " ABC9 ",
+                 "responsavel": "Resp", "telefone": "8811111111"}
+        resposta = self.admin_api.post("/api/criancas/", corpo, format="json")
+        self.assertEqual(resposta.json()["codigo_v"], "ABC9")
 
     def test_monitor_nao_cria_crianca(self):
         corpo = {"nome": "X", "data_nascimento": "2016-02-02", "codigo_v": "T999",
@@ -359,6 +382,23 @@ class ImportacaoTests(BaseApi):
         self.assertEqual(resposta.status_code, 200)
         self.assertTrue(resposta.json()["aplicado"])
         self.assertEqual(Crianca.objects.filter(codigo_v__in=["T800", "T801"]).count(), 2)
+
+    def test_linha_sem_codigo_v_cria_com_codigo_gerado(self):
+        existente = self.crianca(1)  # "Crianca 1", nascida em 01/01/2016
+        linhas = [["Nova Sem Codigo", "05/05/2017", None, "Resp", "8833333335"],
+                  ["crianca  1", "01/01/2016", None, "Resp", "8833333336"]]
+        previa = self.enviar(linhas).json()
+        self.assertEqual(previa["erros"], [])
+        self.assertEqual(previa["novas"], 2)
+        aviso = {l["linha"]: l.get("aviso") for l in previa["linhas"]}
+        self.assertIsNone(aviso[2])
+        self.assertIn(existente.codigo_v, aviso[3])  # possível duplicada
+        self.assertEqual(previa["avisos"], 1)
+        gravada = self.enviar(linhas, confirmar=True).json()
+        self.assertTrue(gravada["aplicado"])
+        codigos = sorted(l["codigo_v"] for l in gravada["linhas"])
+        self.assertEqual(codigos, ["V0001", "V0002"])
+        self.assertEqual(Crianca.objects.get(codigo_v="V0001").nome, "Nova Sem Codigo")
 
     def test_previa_detalha_cada_linha(self):
         existente = self.crianca(1)

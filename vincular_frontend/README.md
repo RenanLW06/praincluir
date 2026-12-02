@@ -42,6 +42,7 @@ As cores ficam em `src/index.css` (bloco `@theme`): `marca-*` (vermelho), `fundo
 - Busca (nome, Código V, Código RM, responsável), filtro **Ativas / Desligadas / Todas** e **Só sem turma**; 50 por página.
 - O administrador clica numa criança para **editar**: nome, nascimento, responsável, telefone, Código RM, distrito e foto.
   O **Código V** aparece bloqueado (é permanente). Só o que mudou é enviado.
+- No cadastro, o **Código V** pode ficar em branco: o sistema gera o próximo (V0001, V0002...) e o aviso mostra qual foi.
 - **Desligar / reativar**: a criança desligada sai das chamadas, mas nada é apagado.
 - **+ Nova criança** cadastra; **Exportar planilha** baixa o cadastro.
 
@@ -52,6 +53,9 @@ As cores ficam em `src/index.css` (bloco `@theme`): `marca-*` (vermelho), `fundo
    nas atualizadas aparece cada mudança (valor antigo → novo).
 3. Com erros, a importação fica bloqueada: corrija a planilha e confira de novo.
 4. Sem erros, **Confirmar importação** grava tudo de uma vez.
+
+Linhas sem Código V viram cadastros novos com código gerado; a prévia avisa quando parece ser uma criança
+que já existe (mesmo nome e nascimento), e ao final a tela lista os códigos gerados.
 
 A importação não reativa crianças desligadas (a tela avisa); use a tela de crianças.
 

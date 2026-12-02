@@ -17,7 +17,7 @@ test("formulário vazio aponta os obrigatórios", () => {
   const erros = validarForm(formVazio(), HOJE);
   assert.deepEqual(
     Object.keys(erros).sort(),
-    ["codigo_v", "data_nascimento", "nome", "responsavel", "telefone"],
+    ["data_nascimento", "nome", "responsavel", "telefone"],
   );
 });
 
@@ -51,6 +51,12 @@ test("na criação vai tudo, com opcionais vazios como null", () => {
     nome: "Maria", data_nascimento: "2016-05-20", codigo_v: "V1", responsavel: "Ana",
     telefone: "88999999999", codigo_rm: null, distrito: null, ativo: true,
   });
+});
+
+test("na criação sem Código V, o campo não é enviado (o sistema gera)", () => {
+  const campos = camposAlterados({ ...formDe(MARIA), codigo_v: "  " }, null);
+  assert.equal("codigo_v" in campos, false);
+  assert.equal(campos.nome, "Maria");
 });
 
 test("multipart: null vira texto vazio e foto nula remove a foto", () => {

@@ -137,7 +137,11 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
 
   function aoSalvar(crianca: Crianca, nova: boolean) {
     setEdicao(null);
-    setAviso(nova ? `${crianca.nome} foi cadastrada.` : `Dados de ${crianca.nome} atualizados.`);
+    setAviso(
+      nova
+        ? `${crianca.nome} foi cadastrada com o Código V ${crianca.codigo_v}.`
+        : `Dados de ${crianca.nome} atualizados.`,
+    );
     setRecarga((n) => n + 1);
   }
 

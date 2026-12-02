@@ -10,7 +10,8 @@ from openpyxl import Workbook, load_workbook
 XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 COLUNAS_CRIANCA = ["nome", "data_nascimento", "codigo_v", "responsavel", "telefone", "codigo_rm", "distrito"]
-OBRIGATORIAS = ["nome", "data_nascimento", "codigo_v", "responsavel", "telefone"]
+# Código V é opcional: linha sem ele vira cadastro novo com código gerado pelo sistema.
+OBRIGATORIAS = ["nome", "data_nascimento", "responsavel", "telefone"]
 
 ALIASES = {
     "nome": "nome", "nome_da_crianca": "nome", "crianca": "nome",
@@ -174,5 +175,8 @@ def gerar_xlsx(titulo, cabecalhos, linhas):
 
 def modelo_importacao_criancas():
     cabecalhos = ["nome", "data_nascimento", "codigo_v", "responsavel", "telefone", "codigo_rm", "distrito"]
-    exemplo = ["Maria da Silva", dt.date(2016, 5, 20), "V0001", "Ana da Silva", "88999999999", "", ""]
-    return gerar_xlsx("criancas", cabecalhos, [exemplo])
+    exemplos = [
+        ["Maria da Silva", dt.date(2016, 5, 20), "V0001", "Ana da Silva", "88999999999", "", ""],
+        ["João Souza (sem código: o sistema gera)", dt.date(2017, 3, 8), "", "Rita Souza", "88988888888", "", ""],
+    ]
+    return gerar_xlsx("criancas", cabecalhos, exemplos)

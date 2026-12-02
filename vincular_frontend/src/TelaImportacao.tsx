@@ -12,7 +12,7 @@ const TAMANHO_MAXIMO = 5 * 1024 * 1024;
 const COLUNAS: { nome: string; descricao: string; obrigatoria: boolean }[] = [
   { nome: "nome", descricao: "Nome completo da criança", obrigatoria: true },
   { nome: "data_nascimento", descricao: "dd/mm/aaaa ou data do Excel", obrigatoria: true },
-  { nome: "codigo_v", descricao: "Chave: identifica a criança", obrigatoria: true },
+  { nome: "codigo_v", descricao: "Opcional: em branco, o sistema gera (V0001, V0002...)", obrigatoria: false },
   { nome: "responsavel", descricao: "Nome do responsável", obrigatoria: true },
   { nome: "telefone", descricao: "Telefone para contato", obrigatoria: true },
   { nome: "codigo_rm", descricao: "Opcional", obrigatoria: false },
@@ -216,6 +216,23 @@ export default function TelaImportacao() {
               {concluido.sem_alteracao} linha(s) já estavam iguais.
             </p>
           </div>
+          {concluido.linhas.some((l) => l.acao === "nova") && (
+            <div className="w-full max-w-xl text-left">
+              <p className="mb-2 text-sm font-semibold text-stone-700">Códigos V das crianças cadastradas</p>
+              <ul className="max-h-64 divide-y divide-stone-100 overflow-y-auto rounded-xl border border-borda">
+                {concluido.linhas
+                  .filter((l) => l.acao === "nova")
+                  .map((l) => (
+                    <li key={l.linha} className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
+                      <span className="truncate">{l.nome}</span>
+                      <span className="shrink-0 rounded-full bg-laranja-50 px-2.5 py-0.5 font-mono text-xs font-bold text-laranja-700 ring-1 ring-laranja-200">
+                        {l.codigo_v}
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          )}
           <button
             type="button"
             onClick={recomecar}
@@ -235,8 +252,8 @@ export default function TelaImportacao() {
             </h2>
             <p className="mt-3 text-sm text-stone-600">
               Uma linha de cabeçalho com as colunas abaixo (acentos e variações como “Código V” são aceitos).
-              O <strong>Código V</strong> identifica a criança: se já existir, é <strong>atualizada</strong>; se não,
-              é <strong>cadastrada</strong>. Células vazias não apagam dados.
+              Com <strong>Código V</strong> que já existe, a criança é <strong>atualizada</strong>; sem Código V, ela
+              é <strong>cadastrada</strong> e o sistema gera o código. Células vazias não apagam dados.
             </p>
             <ul className="mt-3 flex flex-wrap gap-1.5">
               {COLUNAS.map((c) => (
@@ -366,6 +383,17 @@ export default function TelaImportacao() {
             />
           </div>
 
+          {(previa.avisos ?? 0) > 0 && (
+            <p className="flex gap-2 rounded-xl bg-amarelo-50 px-4 py-3 text-sm text-amarelo-700 ring-1 ring-amarelo-200">
+              <Icone nome="alerta" className="mt-0.5 h-4 w-4" />
+              <span>
+                <strong>{previa.avisos} linha(s) sem Código V parecem ser de crianças que já existem</strong> (mesmo
+                nome e nascimento). Veja na lista de novas. Se forem as mesmas, preencha o Código V na planilha para
+                atualizar em vez de cadastrar de novo.
+              </span>
+            </p>
+          )}
+
           {temErros && (
             <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-red-200">
               <p className="border-b border-red-100 bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -408,13 +436,25 @@ export default function TelaImportacao() {
                       <div className="flex flex-wrap items-baseline gap-x-2">
                         <span className="font-mono text-xs text-stone-400">linha {l.linha}</span>
                         <span className="font-medium text-stone-900">{l.nome}</span>
-                        <span className="text-xs text-stone-500">Código V {l.codigo_v}</span>
+                        {l.codigo_v ? (
+                          <span className="text-xs text-stone-500">Código V {l.codigo_v}</span>
+                        ) : (
+                          <span className="rounded-full bg-laranja-50 px-2 py-0.5 text-xs font-medium text-laranja-700 ring-1 ring-laranja-200">
+                            Código V será gerado
+                          </span>
+                        )}
                         {l.inativa && (
                           <span className="rounded-full bg-stone-200 px-2 py-0.5 text-xs text-stone-700">
                             desligada
                           </span>
                         )}
                       </div>
+                      {l.aviso && (
+                        <p className="mt-1.5 flex gap-1.5 rounded-lg bg-amarelo-50 px-2.5 py-1.5 text-xs text-amarelo-700 ring-1 ring-amarelo-200">
+                          <Icone nome="alerta" className="mt-px h-3.5 w-3.5" />
+                          {l.aviso}
+                        </p>
+                      )}
                       {Object.keys(l.alteracoes).length > 0 && (
                         <dl className="mt-1 grid gap-x-3 gap-y-0.5 text-xs sm:grid-cols-[auto_1fr]">
                           {Object.entries(l.alteracoes).map(([campo, { antes, depois }]) => (
