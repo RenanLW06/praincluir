@@ -2,8 +2,8 @@
 
 React + TypeScript + Tailwind CSS (Vite), no visual da plataforma (cabeçalho vermelho-tijolo, menu lateral e cartões).
 Telas prontas: **login**, **Visão geral** (administrador), **Presença** (monitor e administrador),
-**Crianças** (administrador edita; monitor consulta), **Salas e turmas** e **Importação** de planilha (administrador).
-As demais telas do menu aparecem como **Em breve**.
+**Crianças** (administrador edita; monitor consulta), **Salas e turmas**, **Monitores** e **Importação** de planilha (administrador).
+O **Histórico e auditoria** ainda aparece como **Em breve**.
 
 ## Antes de começar
 
@@ -33,7 +33,8 @@ Se o PowerShell reclamar de "execução de scripts desabilitada" ao rodar o `npm
 | Crianças | Administrador (edita) e monitor (só consulta as crianças das suas turmas, sem telefone) | Lista, busca, filtros, cadastro, edição com foto, desligar/reativar e exportação |
 | Salas e turmas | Administrador | Salas (com monitor), grade semanal de turmas por ano, capacidade e matrículas |
 | Importação | Administrador | Planilha `.xlsx` ou `.csv`: conferir (prévia) e confirmar |
-| Monitores, Histórico e auditoria | — | Ainda não construídas ("Em breve") |
+| Monitores | Administrador | Acessos (monitores e administradores), senha, ativar/desativar e as salas de cada monitor |
+| Histórico e auditoria | — | Ainda não construída ("Em breve") |
 
 O monitor entra direto em Presença. A página atual fica no endereço (`#/presenca`), então o F5 e o botão "voltar" funcionam.
 As cores ficam em `src/index.css` (bloco `@theme`): `marca-*` (vermelho), `fundo`, `borda` e `laranja`.
@@ -59,6 +60,17 @@ As cores ficam em `src/index.css` (bloco `@theme`): `marca-*` (vermelho), `fundo
   se estiver vazia, excluir a turma.
 - As regras de matrícula (lotação, mesmo dia, mesmo horário D1/D2, uma atividade por tempo) são do banco:
   quando algo não encaixa, a mensagem aparece no painel.
+
+## Monitores
+
+- Cartões no topo: monitores ativos, **monitores sem sala**, **salas sem monitor** e administradores (clique para filtrar).
+- **Salas sem monitor**: aviso amarelo com cada sala ativa que ninguém atende e um seletor para direcioná-la a um monitor na hora.
+- Cada pessoa aparece num cartão com perfil, salas que atende e último acesso. Clique para **editar**.
+- **+ Novo acesso**: nome (o login é sugerido, ex.: `ana.souza`), perfil, senha (mínimo 8 caracteres) e as **salas que atende**.
+  Uma sala tem um só monitor: marcar uma sala de outra pessoa a transfere (o sistema pede confirmação).
+- **Inativo**: a pessoa não consegue mais entrar e as salas dela ficam sem monitor. Nada é apagado.
+- **Nova senha**: deixe em branco para manter; ao trocar, a pessoa precisa entrar de novo.
+- Você não consegue desativar nem tirar o perfil de administrador do seu próprio acesso.
 
 ## Importação de planilha
 
@@ -108,6 +120,8 @@ e inclua o endereço do front em `DJANGO_CORS_ORIGINS` no backend.
 | `src/criancaForm.ts` | Validação do formulário, o que mudou e erros por campo |
 | `src/TelaImportacao.tsx` | Importação de planilha (conferir e confirmar) |
 | `src/TelaSalas.tsx`, `src/salas.ts` | Salas, grade semanal de turmas, ocupação e matrículas |
+| `src/TelaMonitores.tsx`, `src/monitores.ts` | Acessos, salas de cada monitor e salas sem monitor |
+| `src/ui.tsx` | Peças comuns: aviso e janela (modal) |
 | `src/calendario.ts` | Dias da semana, horários D1/D2 e turmas de cada dia |
 | `src/chamadaEstado.ts` | Marcações em rascunho, validação e envio |
 | `src/erros.ts` | Converte erros do backend em frases |

@@ -1,7 +1,9 @@
 
 from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils import timezone
 from rest_framework import serializers
+from rest_framework.authtoken.models import Token
 from rest_framework.validators import UniqueValidator
 
 from .models import (
@@ -30,30 +32,106 @@ class LoginSerializer(serializers.Serializer):
 
 
 class UsuarioSerializer(serializers.ModelSerializer):
+    """Cadastro de acessos. Para monitores, `salas` diz de quais salas ele faz a chamada."""
+
+    login = serializers.CharField(max_length=150, validators=[])
+    salas = serializers.PrimaryKeyRelatedField(
+        many=True, required=False, queryset=Sala.objects.all(),
+        error_messages={"does_not_exist": "Sala não encontrada."},
+    )
+    salas_nomes = serializers.SerializerMethodField()
+    ultimo_acesso = serializers.DateTimeField(source="last_login", read_only=True)
+
     class Meta:
         model = Usuario
-        fields = ["id", "nome", "login", "perfil", "ativo", "password", "criado_em"]
+        fields = [
+            "id", "nome", "login", "perfil", "ativo", "password", "criado_em",
+            "ultimo_acesso", "salas", "salas_nomes",
+        ]
         read_only_fields = ["criado_em"]
         extra_kwargs = {"password": {"write_only": True, "required": False}}
+
+    def get_salas_nomes(self, usuario):
+        return [s.nome for s in usuario.salas.all()]
+
+    def validate_nome(self, valor):
+        valor = " ".join(valor.split())
+        if not valor:
+            raise serializers.ValidationError("Informe o nome.")
+        return valor
+
+    def validate_login(self, valor):
+        valor = valor.strip()
+        if not valor or any(c.isspace() for c in valor):
+            raise serializers.ValidationError("O login não pode ter espaços.")
+        repetido = Usuario.objects.filter(login__iexact=valor)
+        if self.instance is not None:
+            repetido = repetido.exclude(pk=self.instance.pk)
+        if repetido.exists():
+            raise serializers.ValidationError("Já existe um acesso com este login.")
+        return valor
 
     def validate(self, attrs):
         if self.instance is None and not attrs.get("password"):
             raise serializers.ValidationError({"password": "A senha é obrigatória."})
         if attrs.get("password"):
-            validate_password(attrs["password"])
+            try:
+                validate_password(attrs["password"])
+            except DjangoValidationError as erro:
+                raise serializers.ValidationError({"password": list(erro.messages)})
+
+        eu = self.context["request"].user
+        if self.instance is not None and self.instance.pk == eu.pk:
+            # Evita que o administrador tranque a si mesmo para fora do sistema.
+            if attrs.get("ativo") is False:
+                raise serializers.ValidationError({"ativo": "Você não pode desativar o seu próprio acesso."})
+            if attrs.get("perfil", self.instance.perfil) != Perfil.ADMINISTRADOR:
+                raise serializers.ValidationError({"perfil": "Você não pode tirar o seu próprio perfil de administrador."})
+
+        perfil = attrs.get("perfil", self.instance.perfil if self.instance else Perfil.MONITOR)
+        if attrs.get("salas") and perfil != Perfil.MONITOR:
+            raise serializers.ValidationError({"salas": "Só monitores podem ser responsáveis por salas."})
+        ativo = attrs.get("ativo", self.instance.ativo if self.instance else True)
+        if attrs.get("salas") and not ativo:
+            raise serializers.ValidationError({"salas": "Um acesso desativado não pode ficar responsável por salas."})
         return attrs
+
+    def _vincular_salas(self, usuario, salas):
+        """Cada sala tem um único monitor: escolher uma sala a tira de quem a tinha antes."""
+        if usuario.perfil != Perfil.MONITOR or not usuario.ativo:
+            salas = []
+        if salas is None:
+            return
+        ids = [s.pk for s in salas]
+        for sala in usuario.salas.exclude(pk__in=ids):
+            sala.profissional = None
+            sala.save(update_fields=["profissional"])
+        for sala in Sala.objects.filter(pk__in=ids).exclude(profissional=usuario):
+            sala.profissional = usuario
+            sala.save(update_fields=["profissional"])
 
     def create(self, validated_data):
         senha = validated_data.pop("password")
-        return Usuario.objects.create_user(password=senha, **validated_data)
+        salas = validated_data.pop("salas", None)
+        usuario = Usuario.objects.create_user(password=senha, **validated_data)
+        self._vincular_salas(usuario, salas)
+        return usuario
 
     def update(self, instance, validated_data):
         senha = validated_data.pop("password", None)
+        salas = validated_data.pop("salas", None)
         for campo, valor in validated_data.items():
             setattr(instance, campo, valor)
         if senha:
             instance.set_password(senha)
         instance.save()
+        # Sem a lista de salas, ainda é preciso soltar as salas de quem virou admin ou foi desativado.
+        if salas is None and (instance.perfil != Perfil.MONITOR or not instance.ativo):
+            salas = []
+        self._vincular_salas(instance, salas)
+        if senha:
+            # Troca de senha derruba as sessões abertas daquele acesso.
+            Token.objects.filter(user=instance).delete()
         return instance
 
 

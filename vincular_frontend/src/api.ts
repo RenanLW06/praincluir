@@ -1,7 +1,7 @@
 import { mensagemDeErro } from "./erros.ts";
 import type {
   ChamadaDia, Crianca, DiaTurma, Matricula, Pagina, RegistroAuditoria, RegistroChamada, ResultadoImportacao,
-  ResumoOperacao, Sala, Sessao, Turma, UsuarioResumo,
+  ResumoOperacao, Sala, Sessao, Turma, UsuarioResumo, Acesso, DadosAcesso,
 } from "./tipos.ts";
 
 // Em desenvolvimento, "/api" é repassado ao Django pelo Vite (veja vite.config.ts).
@@ -273,6 +273,17 @@ export const api = {
   async monitores(): Promise<UsuarioResumo[]> {
     const pagina = await requisicao<Pagina<UsuarioResumo>>("/usuarios/?perfil=monitor&ativo=true&page_size=500");
     return pagina.results;
+  },
+
+  async acessos(): Promise<Acesso[]> {
+    const pagina = await requisicao<Pagina<Acesso>>("/usuarios/?page_size=500");
+    return pagina.results;
+  },
+
+  salvarAcesso(id: number | null, corpo: Partial<DadosAcesso>): Promise<Acesso> {
+    return id === null
+      ? requisicao<Acesso>("/usuarios/", { metodo: "POST", corpo })
+      : requisicao<Acesso>(`/usuarios/${id}/`, { metodo: "PATCH", corpo });
   },
 
   async turmasDoAno(ano: number): Promise<Turma[]> {

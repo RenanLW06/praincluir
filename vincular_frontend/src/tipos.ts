@@ -142,3 +142,20 @@ export interface UsuarioResumo {
   perfil: Perfil;
   ativo: boolean;
 }
+
+/** Acesso ao sistema (tela de Monitores). */
+export interface Acesso extends UsuarioResumo {
+  criado_em: string;
+  ultimo_acesso: string | null;
+  salas: number[]; // salas pelas quais o monitor é responsável
+  salas_nomes: string[];
+}
+
+export interface DadosAcesso {
+  nome: string;
+  login: string;
+  perfil: Perfil;
+  ativo: boolean;
+  salas: number[];
+  password?: string;
+}
