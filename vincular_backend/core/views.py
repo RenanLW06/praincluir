@@ -1,5 +1,6 @@
 
 from django.contrib.auth import authenticate
+from django.contrib.auth.models import update_last_login
 from django.db import connection
 from django.db.models import Count, Q
 from django.http import HttpResponse
@@ -68,6 +69,7 @@ class LoginView(ContextoAuditoriaMixin, APIView):
         if usuario is None:
             return Response({"detail": "Login ou senha inválidos."}, status=status.HTTP_400_BAD_REQUEST)
         token, _ = Token.objects.get_or_create(user=usuario)
+        update_last_login(None, usuario)  # "último acesso" na tela de monitores (fora da auditoria)
         return Response({
             "token": token.key,
             "usuario": {"id": usuario.pk, "nome": usuario.nome, "perfil": usuario.perfil},
@@ -88,7 +90,7 @@ class EuView(ContextoAuditoriaMixin, APIView):
 
 # ---------------------------------------------------------------- cadastros
 class UsuarioViewSet(BaseViewSet):
-    queryset = Usuario.objects.order_by("nome")
+    queryset = Usuario.objects.order_by("nome").prefetch_related("salas")
     serializer_class = UsuarioSerializer
     permission_classes = [EhAdministrador]
     http_method_names = ["get", "post", "put", "patch", "head", "options"]  # desativar em vez de apagar

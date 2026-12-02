@@ -11,6 +11,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import DatabaseError, connection, transaction
 from django.test import TestCase, override_settings
 from openpyxl import Workbook
+from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
 from core import planilhas
@@ -467,3 +468,85 @@ class ImportacaoTests(BaseApi):
         arquivo = {"arquivo": planilha([])}
         self.assertEqual(
             self.monitor_api.post("/api/importacao/criancas/", arquivo, format="multipart").status_code, 403)
+
+
+class MonitorTests(BaseApi):
+    def criar_monitor(self, **extra):
+        corpo = {"nome": "  Ana   Souza ", "login": "ana", "password": "senha-forte-987", "perfil": "monitor"}
+        corpo.update(extra)
+        return self.admin_api.post("/api/usuarios/", corpo, format="json")
+
+    def test_cria_monitor_e_direciona_salas(self):
+        resposta = self.criar_monitor(salas=[self.outra_sala.pk])
+        self.assertEqual(resposta.status_code, 201, resposta.content)
+        dados = resposta.json()
+        self.assertEqual(dados["nome"], "Ana Souza")
+        self.assertEqual(dados["salas"], [self.outra_sala.pk])
+        self.assertEqual(dados["salas_nomes"], ["Outra Sala"])
+        self.assertNotIn("password", dados)
+        self.outra_sala.refresh_from_db()
+        self.assertEqual(self.outra_sala.profissional_id, dados["id"])
+
+    def test_pegar_sala_de_outro_monitor_transfere_e_remover_solta(self):
+        ana = self.criar_monitor().json()
+        resposta = self.admin_api.patch(
+            f"/api/usuarios/{ana['id']}/", {"salas": [self.sala.pk]}, format="json")
+        self.assertEqual(resposta.status_code, 200, resposta.content)
+        self.sala.refresh_from_db()
+        self.assertEqual(self.sala.profissional_id, ana["id"])
+        self.assertEqual(self.admin_api.get(f"/api/usuarios/{self.monitor.pk}/").json()["salas"], [])
+
+        self.admin_api.patch(f"/api/usuarios/{ana['id']}/", {"salas": []}, format="json")
+        self.sala.refresh_from_db()
+        self.assertIsNone(self.sala.profissional_id)
+
+    def test_monitor_passa_a_ver_as_turmas_da_sala_recebida(self):
+        self.assertEqual(self.monitor_api.get(f"/api/turmas/?sala={self.outra_sala.pk}").json()["count"], 0)
+        self.admin_api.patch(
+            f"/api/usuarios/{self.monitor.pk}/", {"salas": [self.sala.pk, self.outra_sala.pk]}, format="json")
+        self.turma(self.outra_sala, "B", "D1", 1)
+        self.assertEqual(self.monitor_api.get(f"/api/turmas/?sala={self.outra_sala.pk}").json()["count"], 1)
+
+    def test_desativar_solta_as_salas_e_bloqueia_login(self):
+        resposta = self.admin_api.patch(f"/api/usuarios/{self.monitor.pk}/", {"ativo": False}, format="json")
+        self.assertEqual(resposta.status_code, 200, resposta.content)
+        self.assertEqual(resposta.json()["salas"], [])
+        self.sala.refresh_from_db()
+        self.assertIsNone(self.sala.profissional_id)
+        login = self.client.post(
+            "/api/auth/login/", {"login": "monitor1", "senha": "senha-monitor-123"}, content_type="application/json")
+        self.assertEqual(login.status_code, 400)
+
+    def test_regras_de_validacao(self):
+        self.criar_monitor()
+        repetido = self.criar_monitor(login=" ana ")
+        self.assertEqual(repetido.json()["login"], ["Já existe um acesso com este login."])
+        fraca = self.criar_monitor(login="bia", password="123")
+        self.assertEqual(fraca.status_code, 400)
+        self.assertIn("password", fraca.json())
+        admin_com_sala = self.criar_monitor(login="caio", perfil="administrador", salas=[self.sala.pk])
+        self.assertEqual(admin_com_sala.status_code, 400)
+        self.assertIn("salas", admin_com_sala.json())
+
+    def test_admin_nao_se_tranca_para_fora(self):
+        url = f"/api/usuarios/{self.admin.pk}/"
+        self.assertEqual(self.admin_api.patch(url, {"ativo": False}, format="json").status_code, 400)
+        self.assertEqual(self.admin_api.patch(url, {"perfil": "monitor"}, format="json").status_code, 400)
+
+    def test_troca_de_senha_e_ultimo_acesso(self):
+        login = self.client.post(
+            "/api/auth/login/", {"login": "monitor1", "senha": "senha-monitor-123"}, content_type="application/json")
+        self.assertEqual(login.status_code, 200)
+        self.assertIsNotNone(self.admin_api.get(f"/api/usuarios/{self.monitor.pk}/").json()["ultimo_acesso"])
+        resposta = self.admin_api.patch(
+            f"/api/usuarios/{self.monitor.pk}/", {"password": "nova-senha-456"}, format="json")
+        self.assertEqual(resposta.status_code, 200, resposta.content)
+        self.assertFalse(Token.objects.filter(user=self.monitor).exists())
+        novo = self.client.post(
+            "/api/auth/login/", {"login": "monitor1", "senha": "nova-senha-456"}, content_type="application/json")
+        self.assertEqual(novo.status_code, 200)
+
+    def test_monitor_nao_gerencia_acessos(self):
+        self.assertEqual(self.monitor_api.get("/api/usuarios/").status_code, 403)
+        self.assertEqual(self.monitor_api.patch(
+            f"/api/usuarios/{self.monitor.pk}/", {"salas": [self.outra_sala.pk]}, format="json").status_code, 403)

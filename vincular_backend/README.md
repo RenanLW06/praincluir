@@ -42,6 +42,7 @@ O monitor é ligado às turmas pela sala (`sala.profissional`).
 
 | Rota | Descrição |
 |---|---|
+| `/api/usuarios/` | acessos (admin). Nada é apagado: desative com `ativo=false`. Monitor recebe `salas: [ids]` (cada sala tem um só monitor, então escolher uma sala a tira de quem a tinha). Desativar ou virar administrador solta as salas. Trocar a senha encerra as sessões abertas. O admin não pode desativar nem rebaixar a si mesmo. Mostra `ultimo_acesso` |
 | `/api/criancas/` | CRUD (admin escreve). Filtros: `?search=`, `?ativo=`, `?distrito=`, `?sem_turma=1` |
 | `/api/criancas/{id}/historico/` | histórico completo da criança (admin) |
 | `/api/salas/`, `/api/dias-turma/`, `/api/turmas/` | estrutura; a turma mostra `ocupadas`. Sala: nome único e monitor ativo. Turma: depois de criada só muda a `capacidade` (nunca abaixo das matrículas ativas); com matrículas/presenças não pode ser excluída |
