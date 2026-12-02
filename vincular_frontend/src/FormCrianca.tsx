@@ -42,8 +42,11 @@ export function Iniciais({ nome, foto, tamanho = "h-10 w-10" }: { nome: string; 
     return <img src={foto} alt="" className={`${tamanho} shrink-0 rounded-full object-cover border border-borda`} />;
   }
   const letras = nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("");
+  // Cor fixa por nome, alternando entre vermelho, laranja e amarelo.
+  const cores = ["bg-marca-100 text-marca-700", "bg-laranja-100 text-laranja-700", "bg-amarelo-100 text-amarelo-700"];
+  const cor = cores[[...nome].reduce((soma, c) => soma + c.charCodeAt(0), 0) % cores.length];
   return (
-    <span className={`${tamanho} flex shrink-0 items-center justify-center rounded-full bg-marca-100 text-sm font-semibold text-marca-700`}>
+    <span className={`${tamanho} flex shrink-0 items-center justify-center rounded-full text-sm font-bold ${cor}`}>
       {letras || "?"}
     </span>
   );

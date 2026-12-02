@@ -2,6 +2,8 @@ import { useRef, useState } from "react";
 
 import { api, textoDoErro } from "./api.ts";
 import { ROTULOS_CAMPOS, valorLegivel } from "./criancaForm.ts";
+import Icone from "./Icones.tsx";
+import type { NomeIconeExtra } from "./Icones.tsx";
 import { Cabecalho } from "./Layout.tsx";
 import type { AcaoImportacao, ResultadoImportacao } from "./tipos.ts";
 
@@ -23,12 +25,77 @@ const ABAS: { acao: AcaoImportacao; rotulo: string }[] = [
   { acao: "sem_alteracao", rotulo: "Sem alteração" },
 ];
 
-function Numero({ valor, rotulo, cor }: { valor: number; rotulo: string; cor: string }) {
+const ETAPAS = ["Escolha a planilha", "Confira as mudanças", "Confirme a importação"];
+
+/** `atual`: índice da etapa em andamento (0, 1 ou 2); 3 = todas concluídas. */
+function Passos({ atual }: { atual: number }) {
   return (
-    <div className="rounded-xl bg-white px-4 py-3 shadow-sm border border-borda">
-      <p className={`text-2xl font-bold ${cor}`}>{valor}</p>
-      <p className="text-sm text-stone-600">{rotulo}</p>
-    </div>
+    <ol className="mb-5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+      {ETAPAS.map((rotulo, i) => {
+        const feito = i < atual;
+        const ativo = i === atual;
+        return (
+          <li
+            key={rotulo}
+            aria-current={ativo ? "step" : undefined}
+            className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${
+              feito
+                ? "border-amarelo-200 bg-amarelo-50 text-amarelo-700"
+                : ativo
+                  ? "border-marca-200 bg-marca-50 font-semibold text-marca-700"
+                  : "border-borda bg-white text-stone-400"
+            }`}
+          >
+            <span
+              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                feito ? "bg-amarelo-400 text-white" : ativo ? "bg-marca-600 text-white" : "bg-stone-100 text-stone-500"
+              }`}
+            >
+              {feito ? "✓" : i + 1}
+            </span>
+            <span className="truncate">{rotulo}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+interface NumeroProps {
+  valor: number;
+  rotulo: string;
+  cor: string; // classes do ícone (fundo + texto)
+  icone: NomeIconeExtra;
+  ativo?: boolean;
+  aoClicar?: () => void;
+}
+
+function Numero({ valor, rotulo, cor, icone, ativo, aoClicar }: NumeroProps) {
+  const conteudo = (
+    <>
+      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${cor}`}>
+        <Icone nome={icone} className="h-5 w-5" />
+      </span>
+      <span>
+        <span className="block text-2xl font-extrabold leading-none">{valor}</span>
+        <span className="text-sm text-stone-500">{rotulo}</span>
+      </span>
+    </>
+  );
+  const base = "flex items-center gap-3 rounded-2xl border bg-white p-4 text-left shadow-sm";
+  return aoClicar ? (
+    <button
+      type="button"
+      onClick={aoClicar}
+      aria-pressed={ativo}
+      className={`${base} transition hover:-translate-y-0.5 hover:shadow-md ${
+        ativo ? "border-marca-600 ring-2 ring-marca-100" : "border-borda"
+      }`}
+    >
+      {conteudo}
+    </button>
+  ) : (
+    <div className={`${base} border-borda`}>{conteudo}</div>
   );
 }
 
@@ -39,6 +106,7 @@ export default function TelaImportacao() {
   const [aba, setAba] = useState<AcaoImportacao>("nova");
   const [ocupado, setOcupado] = useState<"conferindo" | "importando" | "baixando" | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [arrastando, setArrastando] = useState(false);
   const entrada = useRef<HTMLInputElement>(null);
 
   function escolher(novo: File | undefined) {
@@ -133,77 +201,128 @@ export default function TelaImportacao() {
         subtitulo="Envie a planilha de crianças (Excel .xlsx ou .csv), confira o que vai mudar e confirme."
       />
 
+      <Passos atual={concluido ? 3 : previa && !temErros && !nadaAGravar ? 2 : previa ? 1 : 0} />
+
       {concluido ? (
-        <section className="space-y-4 rounded-2xl bg-white p-5 shadow-sm border border-borda">
-          <p role="status" className="rounded-xl bg-green-50 px-4 py-3 text-green-800 ring-1 ring-green-200">
-            <strong>Importação concluída.</strong> {concluido.novas} criança(s) cadastrada(s) e{" "}
-            {concluido.atualizadas} atualizada(s). {concluido.sem_alteracao} linha(s) já estavam iguais.
-          </p>
+        <section className="flex flex-col items-center gap-4 rounded-2xl border border-borda bg-white p-8 text-center shadow-sm">
+          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-amarelo-100 text-amarelo-700">
+            <Icone nome="presenca" className="h-8 w-8" />
+          </span>
+          <div role="status">
+            <p className="text-2xl font-extrabold">Importação concluída!</p>
+            <p className="mt-1 text-stone-600">
+              <strong className="text-laranja-600">{concluido.novas}</strong> criança(s) cadastrada(s) e{" "}
+              <strong className="text-amarelo-700">{concluido.atualizadas}</strong> atualizada(s).{" "}
+              {concluido.sem_alteracao} linha(s) já estavam iguais.
+            </p>
+          </div>
           <button
             type="button"
             onClick={recomecar}
-            className="rounded-xl bg-marca-600 px-4 py-2 font-semibold text-white hover:bg-marca-700"
+            className="rounded-xl bg-marca-600 px-5 py-3 font-bold text-white hover:bg-marca-700"
           >
             Importar outra planilha
           </button>
         </section>
       ) : (
-        <section className="space-y-4 rounded-2xl bg-white p-5 shadow-sm border border-borda">
-          <div className="space-y-2 text-sm text-stone-700">
-            <p>
-              A planilha precisa ter uma linha de cabeçalho com as colunas abaixo (acentos e variações como
-              “Código V” ou “Nome do responsável” são aceitos). O <strong>Código V</strong> identifica a criança:
-              se já existir, os dados são <strong>atualizados</strong>; se não, ela é <strong>cadastrada</strong>.
-              Células vazias não apagam o que já está no cadastro. Em <strong>.csv</strong>, o separador pode ser
-              ponto e vírgula (padrão do Excel em português) ou vírgula.
+        <div className="grid gap-4 lg:grid-cols-5">
+          <section className="rounded-2xl border border-borda bg-white p-5 shadow-sm lg:col-span-2">
+            <h2 className="flex items-center gap-2 text-lg font-extrabold">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amarelo-100 text-amarelo-700">
+                <Icone nome="historico" className="h-5 w-5" />
+              </span>
+              Como montar a planilha
+            </h2>
+            <p className="mt-3 text-sm text-stone-600">
+              Uma linha de cabeçalho com as colunas abaixo (acentos e variações como “Código V” são aceitos).
+              O <strong>Código V</strong> identifica a criança: se já existir, é <strong>atualizada</strong>; se não,
+              é <strong>cadastrada</strong>. Células vazias não apagam dados.
             </p>
-            <div className="overflow-x-auto">
-              <table className="text-left text-xs">
-                <tbody className="divide-y divide-stone-100">
-                  {COLUNAS.map((c) => (
-                    <tr key={c.nome}>
-                      <td className="py-1 pr-4 font-mono text-stone-900">
-                        {c.nome}
-                        {c.obrigatoria && <span className="text-red-600"> *</span>}
-                      </td>
-                      <td className="py-1 text-stone-600">{c.descricao}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul className="mt-3 flex flex-wrap gap-1.5">
+              {COLUNAS.map((c) => (
+                <li
+                  key={c.nome}
+                  title={c.descricao}
+                  className={`rounded-full px-2.5 py-1 font-mono text-xs ${
+                    c.obrigatoria ? "bg-marca-50 text-marca-700 ring-1 ring-marca-200" : "bg-stone-100 text-stone-600"
+                  }`}
+                >
+                  {c.nome}
+                  {c.obrigatoria && " *"}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-xs text-stone-500">
+              * obrigatória. Em .csv, o separador pode ser ponto e vírgula (Excel em português) ou vírgula.
+            </p>
             <button
               type="button"
               onClick={() => void baixarModelo()}
               disabled={ocupado !== null}
-              className="text-sm font-medium text-marca-700 underline hover:text-marca-700 disabled:opacity-50"
+              className="mt-4 w-full rounded-xl border border-amarelo-200 bg-amarelo-50 px-4 py-2.5 text-sm font-bold text-amarelo-700 hover:bg-amarelo-100 disabled:opacity-50"
             >
               {ocupado === "baixando" ? "Baixando..." : "Baixar planilha-modelo"}
             </button>
-          </div>
+          </section>
 
-          <div className="flex flex-col gap-3 border-t border-stone-200 pt-4 sm:flex-row sm:items-center">
-            <input
-              ref={entrada}
-              type="file"
-              accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
-              onChange={(e) => escolher(e.target.files?.[0])}
-              disabled={ocupado !== null}
-              className="min-w-0 flex-1 text-sm file:mr-3 file:rounded-xl file:border file:border-stone-300 file:bg-white file:px-3 file:py-2 file:font-medium file:text-stone-700 hover:file:bg-stone-100"
-            />
+          <section className="flex flex-col gap-4 rounded-2xl border border-borda bg-white p-5 shadow-sm lg:col-span-3">
+            <label
+              onDragOver={(e) => {
+                e.preventDefault();
+                setArrastando(true);
+              }}
+              onDragLeave={() => setArrastando(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setArrastando(false);
+                if (ocupado === null) escolher(e.dataTransfer.files[0]);
+              }}
+              className={`flex flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-8 text-center transition ${
+                arrastando
+                  ? "border-laranja bg-laranja-50"
+                  : arquivo
+                    ? "border-laranja-200 bg-laranja-50/60"
+                    : "border-stone-300 hover:border-laranja hover:bg-laranja-50/60"
+              }`}
+            >
+              <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-laranja-100 text-laranja-600">
+                <Icone nome="importacao" className="h-7 w-7" />
+              </span>
+              {arquivo ? (
+                <>
+                  <span className="font-bold text-stone-900">{arquivo.name}</span>
+                  <span className="text-sm text-stone-500">
+                    {arquivo.size < 1024 ? `${arquivo.size} bytes` : `${Math.round(arquivo.size / 1024)} KB`} · clique para trocar
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="font-bold text-stone-900">Arraste a planilha aqui</span>
+                  <span className="text-sm text-stone-500">ou clique para escolher (.xlsx ou .csv, até 5 MB)</span>
+                </>
+              )}
+              <input
+                ref={entrada}
+                type="file"
+                accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+                onChange={(e) => escolher(e.target.files?.[0])}
+                disabled={ocupado !== null}
+                className="sr-only"
+              />
+            </label>
             <button
               type="button"
               onClick={() => void conferir()}
               disabled={!arquivo || ocupado !== null}
-              className="rounded-xl bg-marca-600 px-4 py-2 font-semibold text-white hover:bg-marca-700 disabled:opacity-50"
+              className="rounded-xl bg-marca-600 px-4 py-3 font-bold text-white hover:bg-marca-700 disabled:opacity-40"
             >
               {ocupado === "conferindo" ? "Conferindo..." : previa ? "Conferir de novo" : "Conferir planilha"}
             </button>
-          </div>
-          <p className="text-xs text-stone-500">
-            Conferir não grava nada: primeiro você vê o que vai mudar e depois confirma.
-          </p>
-        </section>
+            <p className="text-center text-xs text-stone-500">
+              Conferir não grava nada: primeiro você vê o que vai mudar e depois confirma.
+            </p>
+          </section>
+        </div>
       )}
 
       {erro && (
@@ -215,10 +334,36 @@ export default function TelaImportacao() {
       {previa && (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Numero valor={previa.novas} rotulo="novas" cor="text-marca-700" />
-            <Numero valor={previa.atualizadas} rotulo="atualizadas" cor="text-amber-600" />
-            <Numero valor={previa.sem_alteracao} rotulo="sem alteração" cor="text-stone-600" />
-            <Numero valor={previa.erros.length} rotulo="com erro" cor={temErros ? "text-red-700" : "text-stone-400"} />
+            <Numero
+              valor={previa.novas}
+              rotulo="novas"
+              icone="crianca"
+              cor="bg-laranja-100 text-laranja-600"
+              ativo={aba === "nova"}
+              aoClicar={() => setAba("nova")}
+            />
+            <Numero
+              valor={previa.atualizadas}
+              rotulo="atualizadas"
+              icone="historico"
+              cor="bg-amarelo-100 text-amarelo-700"
+              ativo={aba === "atualizada"}
+              aoClicar={() => setAba("atualizada")}
+            />
+            <Numero
+              valor={previa.sem_alteracao}
+              rotulo="sem alteração"
+              icone="presenca"
+              cor="bg-stone-100 text-stone-500"
+              ativo={aba === "sem_alteracao"}
+              aoClicar={() => setAba("sem_alteracao")}
+            />
+            <Numero
+              valor={previa.erros.length}
+              rotulo="com erro"
+              icone="alerta"
+              cor={temErros ? "bg-marca-600 text-white" : "bg-stone-100 text-stone-400"}
+            />
           </div>
 
           {temErros && (
@@ -248,24 +393,11 @@ export default function TelaImportacao() {
 
           {previa.linhas.length > 0 && (
             <section className="overflow-hidden rounded-2xl bg-white shadow-sm border border-borda">
-              <div className="flex gap-1 overflow-x-auto border-b border-stone-200 px-2 pt-2" role="tablist">
-                {ABAS.map((a) => {
-                  const qtd = previa.linhas.filter((l) => l.acao === a.acao).length;
-                  return (
-                    <button
-                      key={a.acao}
-                      type="button"
-                      role="tab"
-                      aria-selected={aba === a.acao}
-                      onClick={() => setAba(a.acao)}
-                      className={`whitespace-nowrap rounded-t-lg px-3 py-2 text-sm font-medium ${
-                        aba === a.acao ? "bg-marca-50 text-marca-700" : "text-stone-600 hover:bg-stone-50"
-                      }`}
-                    >
-                      {a.rotulo} ({qtd})
-                    </button>
-                  );
-                })}
+              <div className="flex items-center justify-between border-b border-borda px-4 py-3">
+                <h2 className="font-extrabold">
+                  {ABAS.find((a) => a.acao === aba)?.rotulo} ({linhasAba.length})
+                </h2>
+                <span className="text-xs text-stone-500">Clique nos cartões acima para trocar a lista</span>
               </div>
               {linhasAba.length === 0 ? (
                 <p className="px-4 py-6 text-center text-sm text-stone-500">Nenhuma linha nesta categoria.</p>
@@ -291,7 +423,7 @@ export default function TelaImportacao() {
                               <dd>
                                 <span className="text-stone-500 line-through">{valorLegivel(campo, antes)}</span>
                                 {" → "}
-                                <span className="font-medium text-amber-700">{valorLegivel(campo, depois)}</span>
+                                <span className="font-semibold text-laranja-600">{valorLegivel(campo, depois)}</span>
                               </dd>
                             </div>
                           ))}
@@ -324,7 +456,7 @@ export default function TelaImportacao() {
               type="button"
               onClick={() => void confirmar()}
               disabled={temErros || nadaAGravar || ocupado !== null}
-              className="rounded-xl bg-green-600 px-4 py-2.5 font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+              className="rounded-xl bg-marca-600 px-5 py-2.5 font-bold text-white hover:bg-marca-700 disabled:opacity-40"
             >
               {ocupado === "importando"
                 ? "Gravando..."

@@ -4,10 +4,44 @@ import { api, TAMANHO_PAGINA_CRIANCAS, textoDoErro } from "./api.ts";
 import type { FiltroCriancas } from "./api.ts";
 import { formatarDataBR } from "./criancaForm.ts";
 import FormCrianca, { CAMPO_CSS, Iniciais } from "./FormCrianca.tsx";
+import Icone from "./Icones.tsx";
+import type { NomeIconeExtra } from "./Icones.tsx";
 import { Cabecalho } from "./Layout.tsx";
 import type { Crianca, Pagina, Perfil } from "./tipos.ts";
 
 type Edicao = { crianca: Crianca | null } | null;
+type Contagens = { ativas: number; desligadas: number; todas: number };
+
+interface CartaoFiltroProps {
+  rotulo: string;
+  valor: number | null;
+  icone: NomeIconeExtra;
+  cor: string;
+  ativo: boolean;
+  aoClicar: () => void;
+}
+
+/** Cartão de resumo que também funciona como filtro. */
+function CartaoFiltro({ rotulo, valor, icone, cor, ativo, aoClicar }: CartaoFiltroProps) {
+  return (
+    <button
+      type="button"
+      onClick={aoClicar}
+      aria-pressed={ativo}
+      className={`flex items-center gap-3 rounded-2xl border bg-white p-3 text-left shadow-sm transition sm:p-4 hover:-translate-y-0.5 hover:shadow-md ${
+        ativo ? "border-marca-600 ring-2 ring-marca-100" : "border-borda"
+      }`}
+    >
+      <span className={`hidden h-12 w-12 shrink-0 items-center justify-center rounded-xl sm:flex ${cor}`}>
+        <Icone nome={icone} className="h-6 w-6" />
+      </span>
+      <span>
+        <span className="block text-2xl font-extrabold leading-none">{valor ?? "–"}</span>
+        <span className="text-xs text-stone-500 sm:text-sm">{rotulo}</span>
+      </span>
+    </button>
+  );
+}
 
 function Situacao({ ativo }: { ativo: boolean }) {
   return ativo ? (
@@ -32,7 +66,27 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
   const [edicao, setEdicao] = useState<Edicao>(null);
   const [exportando, setExportando] = useState(false);
   const [recarga, setRecarga] = useState(0);
+  const [contagens, setContagens] = useState<Contagens | null>(null);
   const pedido = useRef(0);
+
+  // Números dos cartões (respeitam a busca e o "sem turma").
+  useEffect(() => {
+    let cancelado = false;
+    const base = { busca: buscaAplicada, semTurma };
+    Promise.all([
+      api.contarCriancas({ ...base, ativo: "true" }),
+      api.contarCriancas({ ...base, ativo: "false" }),
+    ])
+      .then(([ativas, desligadas]) => {
+        if (!cancelado) setContagens({ ativas, desligadas, todas: ativas + desligadas });
+      })
+      .catch(() => {
+        if (!cancelado) setContagens(null);
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [buscaAplicada, semTurma, recarga]);
 
   // Espera a pessoa parar de digitar antes de buscar.
   useEffect(() => {
@@ -110,8 +164,9 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
             type="button"
             onClick={() => void exportar()}
             disabled={exportando}
-            className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-xl border border-amarelo-200 bg-amarelo-50 px-4 py-2.5 text-sm font-bold text-amarelo-700 hover:bg-amarelo-100 disabled:opacity-50"
           >
+            <Icone nome="download" className="h-4 w-4" />
             {exportando ? "Gerando..." : "Exportar planilha"}
           </button>
           <button
@@ -120,47 +175,68 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
               setAviso(null);
               setEdicao({ crianca: null });
             }}
-            className="rounded-xl bg-marca-600 px-3 py-2 text-sm font-semibold text-white hover:bg-marca-700"
+            className="inline-flex items-center gap-2 rounded-xl bg-marca-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-marca-700"
           >
-            + Nova criança
+            <span className="text-lg leading-none">+</span> Nova criança
           </button>
         </div>
         )}
       </div>
 
-      <section className="grid gap-3 rounded-2xl bg-white p-4 shadow-sm border border-borda sm:grid-cols-[1fr_auto_auto] sm:items-end">
-        <label className="block text-sm font-medium text-stone-700">
-          Buscar
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        <CartaoFiltro
+          rotulo="Crianças ativas"
+          valor={contagens?.ativas ?? null}
+          icone="crianca"
+          cor="bg-marca-50 text-marca-600"
+          ativo={ativo === "true"}
+          aoClicar={() => filtrar(() => setAtivo("true"))}
+        />
+        <CartaoFiltro
+          rotulo="Desligadas"
+          valor={contagens?.desligadas ?? null}
+          icone="historico"
+          cor="bg-amarelo-100 text-amarelo-700"
+          ativo={ativo === "false"}
+          aoClicar={() => filtrar(() => setAtivo("false"))}
+        />
+        <CartaoFiltro
+          rotulo="Todas"
+          valor={contagens?.todas ?? null}
+          icone="painel"
+          cor="bg-laranja-100 text-laranja-600"
+          ativo={ativo === ""}
+          aoClicar={() => filtrar(() => setAtivo(""))}
+        />
+      </div>
+
+      <section className="flex flex-col gap-3 rounded-2xl border border-borda bg-white p-4 shadow-sm sm:flex-row sm:items-center">
+        <label className="relative block min-w-0 flex-1">
+          <span className="sr-only">Buscar criança</span>
+          <span className="pointer-events-none absolute left-3.5 top-1/2 mt-0.5 -translate-y-1/2 text-stone-400">
+            <Icone nome="crianca" />
+          </span>
           <input
             type="search"
-            className={CAMPO_CSS}
+            className={`${CAMPO_CSS} pl-11`}
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            placeholder="Nome, Código V, Código RM ou responsável"
+            placeholder="Buscar por nome, Código V, Código RM ou responsável..."
           />
-        </label>
-        <label className="block text-sm font-medium text-stone-700">
-          Situação
-          <select
-            className={CAMPO_CSS}
-            value={ativo}
-            onChange={(e) => filtrar(() => setAtivo(e.target.value as FiltroCriancas["ativo"]))}
-          >
-            <option value="true">Ativas</option>
-            <option value="false">Desligadas</option>
-            <option value="">Todas</option>
-          </select>
         </label>
         {administrador && (
-        <label className="flex items-center gap-2 pb-2.5 text-sm font-medium text-stone-700">
-          <input
-            type="checkbox"
-            className="h-4 w-4"
-            checked={semTurma}
-            onChange={(e) => filtrar(() => setSemTurma(e.target.checked))}
-          />
-          Só sem turma
-        </label>
+          <button
+            type="button"
+            aria-pressed={semTurma}
+            onClick={() => filtrar(() => setSemTurma(!semTurma))}
+            className={`mt-1 shrink-0 rounded-full border px-4 py-2.5 text-sm font-semibold transition ${
+              semTurma
+                ? "border-laranja bg-laranja text-white"
+                : "border-borda bg-white text-stone-600 hover:border-laranja-200 hover:bg-laranja-50"
+            }`}
+          >
+            {semTurma ? "✓ " : ""}Só sem turma
+          </button>
         )}
       </section>
 
@@ -198,7 +274,7 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
                     setAviso(null);
                     setEdicao({ crianca: c });
                   }}
-                  className="grid disabled:cursor-default disabled:hover:bg-transparent w-full grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-3 text-left hover:bg-stone-50 focus:bg-marca-50 focus:outline-none sm:grid-cols-[auto_2fr_2fr_1fr_auto]"
+                  className="group grid disabled:cursor-default disabled:hover:bg-transparent w-full grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-3 text-left hover:bg-amarelo-50/70 focus:bg-amarelo-50 focus:outline-none sm:grid-cols-[auto_2fr_2fr_1fr_auto]"
                 >
                   <Iniciais nome={c.nome} foto={c.foto} />
                   <span className="min-w-0">
@@ -214,7 +290,11 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
                   <span className="hidden truncate text-sm text-stone-600 sm:block">{c.distrito ?? "—"}</span>
                   <span className="flex items-center gap-3">
                     <Situacao ativo={c.ativo} />
-                    {administrador && <span className="hidden text-sm font-medium text-marca-700 sm:inline">Editar</span>}
+                    {administrador && (
+                      <span className="hidden items-center gap-1 rounded-lg px-2 py-1 text-sm font-semibold text-marca-600 group-hover:bg-marca-50 sm:inline-flex">
+                        <Icone nome="lapis" className="h-4 w-4" /> Editar
+                      </span>
+                    )}
                   </span>
                 </button>
               </li>

@@ -13,6 +13,18 @@
   --color-fundo: #f4f2f0;
   --color-borda: #e9e5e2;
   --color-laranja: #e8702a;
+
+  /* Tons de apoio: laranja e amarelo */
+  --color-laranja-50: #fff4ec;
+  --color-laranja-100: #fde4d1;
+  --color-laranja-200: #f9c7a1;
+  --color-laranja-600: #d4621f;
+  --color-laranja-700: #b14f15;
+  --color-amarelo-50: #fffaeb;
+  --color-amarelo-100: #fdf0c4;
+  --color-amarelo-200: #f9e08a;
+  --color-amarelo-400: #f2b705;
+  --color-amarelo-700: #8a6200;
 }
 
 html {

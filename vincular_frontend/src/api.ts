@@ -192,6 +192,15 @@ export const api = {
     return requisicao<Pagina<Crianca>>(`/criancas/?${params.toString()}`);
   },
 
+  /** Quantas crianças atendem ao filtro (sem trazer a lista). */
+  async contarCriancas(filtro: FiltroCriancas = {}): Promise<number> {
+    const params = new URLSearchParams({ page_size: "1" });
+    if (filtro.busca?.trim()) params.set("search", filtro.busca.trim());
+    if (filtro.ativo) params.set("ativo", filtro.ativo);
+    if (filtro.semTurma) params.set("sem_turma", "1");
+    return contar(`/criancas/?${params.toString()}`);
+  },
+
   crianca(id: number): Promise<Crianca> {
     return requisicao<Crianca>(`/criancas/${id}/`);
   },
