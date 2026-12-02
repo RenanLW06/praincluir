@@ -4,6 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Vincular</title>
+    <script>
+      // Aplica o tema antes de desenhar a página (evita piscar branco). Mesma regra de src/tema.ts.
+      try {
+        var salvo = localStorage.getItem("vincular-tema");
+        var escuro = salvo ? salvo === "escuro" : matchMedia("(prefers-color-scheme: dark)").matches;
+        if (escuro) document.documentElement.classList.add("escuro");
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

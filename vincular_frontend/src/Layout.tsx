@@ -4,7 +4,26 @@ import type { ReactNode } from "react";
 import Icone from "./Icones.tsx";
 import { menuDoPerfil } from "./menu.ts";
 import type { ItemMenu, Pagina } from "./menu.ts";
+import { useTema } from "./tema.ts";
 import type { Usuario } from "./tipos.ts";
+
+/** Botão sol/lua do cabeçalho: alterna entre tema claro e escuro. */
+export function BotaoTema() {
+  const [tema, alternar] = useTema();
+  const escuro = tema === "escuro";
+  return (
+    <button
+      type="button"
+      onClick={alternar}
+      aria-pressed={escuro}
+      aria-label={escuro ? "Usar tema claro" : "Usar tema escuro"}
+      title={escuro ? "Tema claro" : "Tema escuro"}
+      className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/30 text-white transition hover:bg-white/10"
+    >
+      <Icone nome={escuro ? "sol" : "lua"} />
+    </button>
+  );
+}
 
 function MenuUsuario({ usuario, aoSair }: { usuario: Usuario; aoSair: () => void }) {
   const [aberto, setAberto] = useState(false);
@@ -107,10 +126,11 @@ export default function Layout({ usuario, pagina, aoNavegar, aoSair, children }:
               <p className="truncate text-xs text-white/80 md:text-sm">Crianças e Salas</p>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-4">
+          <div className="flex shrink-0 items-center gap-2 md:gap-4">
             <span className="hidden text-sm text-white/90 md:inline">
               {administrador ? "Acesso geral à operação" : "Acesso às minhas turmas"}
             </span>
+            <BotaoTema />
             <MenuUsuario usuario={usuario} aoSair={aoSair} />
           </div>
         </div>

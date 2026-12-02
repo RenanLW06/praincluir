@@ -10,6 +10,7 @@ from datetime import date
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import DatabaseError, connection, transaction
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from openpyxl import Workbook
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
@@ -363,6 +364,37 @@ class AuditoriaTests(BaseApi):
             {"crianca": c.pk, "situacao": "ausente"}]}, format="json")
         acoes = list(Auditoria.objects.filter(tabela="presenca").order_by("id").values_list("acao", flat=True))
         self.assertEqual(acoes, ["INSERT", "UPDATE"])
+
+    def test_lista_traz_nomes_de_quem_fez_da_crianca_e_da_sala(self):
+        c = self.crianca(1)
+        self.admin_api.patch(f"/api/criancas/{c.pk}/", {"responsavel": "Outro"}, format="json")
+        self.admin_api.patch(f"/api/salas/{self.sala.pk}/", {"nome": "Sala Nova"}, format="json")
+        self.admin_api.post("/api/matriculas/", {"crianca": c.pk, "turma": self.a_d1_t1.pk}, format="json")
+        resultados = self.admin_api.get("/api/auditoria/").json()["results"]
+        por_tabela = {}
+        for r in resultados:  # do mais recente ao mais antigo: fica o mais recente
+            por_tabela.setdefault(r["tabela"], r)
+        self.assertEqual(por_tabela["crianca"]["usuario_nome"], "Admin")
+        self.assertEqual(por_tabela["crianca"]["crianca_nome"], "Crianca 1")
+        self.assertEqual(por_tabela["matricula"]["crianca_nome"], "Crianca 1")
+        self.assertEqual(por_tabela["matricula"]["crianca_id"], c.pk)
+        self.assertEqual(por_tabela["sala"]["sala_nome"], "Sala Nova")
+        detalhe = self.admin_api.get(f"/api/auditoria/{por_tabela['sala']['id']}/").json()
+        self.assertEqual(detalhe["usuario_nome"], "Admin")
+
+    def test_filtros_por_crianca_tabelas_e_periodo(self):
+        c1, c2 = self.crianca(1), self.crianca(2)
+        self.matricular(c1, self.a_d1_t1)
+        self.matricular(c2, self.a_d1_t1)
+        ids = {r["crianca_id"] for r in self.admin_api.get(f"/api/auditoria/?crianca={c1.pk}").json()["results"]}
+        self.assertEqual(ids, {c1.pk})
+        tabelas = {r["tabela"] for r in self.admin_api.get("/api/auditoria/?tabela__in=sala,turma").json()["results"]}
+        self.assertEqual(tabelas, {"sala", "turma"})
+        hoje = timezone.localdate().isoformat()
+        self.assertGreater(self.admin_api.get(f"/api/auditoria/?de={hoje}&ate={hoje}").json()["count"], 0)
+        self.assertEqual(self.admin_api.get("/api/auditoria/?ate=2000-01-01").json()["count"], 0)
+        self.assertEqual(self.admin_api.get("/api/auditoria/?de=2026-02-01&ate=2026-01-01").status_code, 400)
+        self.assertEqual(self.admin_api.get("/api/auditoria/?crianca=abc").status_code, 400)
 
 
 def png_1x1():

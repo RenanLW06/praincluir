@@ -127,7 +127,12 @@ export default function Dashboard({ aoNavegar }: { aoNavegar: (pagina: Pagina) =
         </section>
 
         <section className="rounded-2xl border border-borda bg-white p-6 shadow-sm lg:col-span-2">
-          <h2 className="text-xl font-extrabold">Atividade recente</h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xl font-extrabold">Atividade recente</h2>
+            <button type="button" onClick={() => aoNavegar("historico")} className="shrink-0 whitespace-nowrap text-sm font-semibold text-marca-600 hover:underline">
+              Ver tudo →
+            </button>
+          </div>
           {atividades === null && <p className="mt-4 text-stone-500">Carregando...</p>}
           {atividades !== null && atividades.length === 0 && (
             <p className="mt-4 text-stone-500">Nenhuma atividade registrada ainda.</p>

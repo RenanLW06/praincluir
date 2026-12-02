@@ -2,8 +2,8 @@
 
 React + TypeScript + Tailwind CSS (Vite), no visual da plataforma (cabeçalho vermelho-tijolo, menu lateral e cartões).
 Telas prontas: **login**, **Visão geral** (administrador), **Presença** (monitor e administrador),
-**Crianças** (administrador edita; monitor consulta), **Salas e turmas**, **Monitores** e **Importação** de planilha (administrador).
-O **Histórico e auditoria** ainda aparece como **Em breve**.
+**Crianças** (administrador edita; monitor consulta), **Salas e turmas**, **Monitores**, **Importação** de planilha
+e **Histórico e auditoria** (administrador). Tem **tema claro e escuro** (botão de sol/lua no cabeçalho).
 
 ## Antes de começar
 
@@ -34,10 +34,19 @@ Se o PowerShell reclamar de "execução de scripts desabilitada" ao rodar o `npm
 | Salas e turmas | Administrador | Salas (com monitor), grade semanal de turmas por ano, capacidade e matrículas |
 | Importação | Administrador | Planilha `.xlsx` ou `.csv`: conferir (prévia) e confirmar |
 | Monitores | Administrador | Acessos (monitores e administradores), senha, ativar/desativar e as salas de cada monitor |
-| Histórico e auditoria | — | Ainda não construída ("Em breve") |
+| Histórico e auditoria | Administrador | Linha do tempo de tudo o que foi incluído, alterado ou excluído, com filtros e o "antes e depois" |
 
 O monitor entra direto em Presença. A página atual fica no endereço (`#/presenca`), então o F5 e o botão "voltar" funcionam.
-As cores ficam em `src/index.css` (bloco `@theme`): `marca-*` (vermelho), `fundo`, `borda` e `laranja`.
+As cores ficam em `src/index.css` (bloco `@theme`): `marca-*` (vermelho), `fundo`, `borda`, `laranja-*` e `amarelo-*`.
+
+## Tema escuro
+
+- O botão de **sol/lua** no cabeçalho (também na tela de login) troca o tema. A escolha fica salva no navegador;
+  sem escolha, o site segue o tema do Windows/celular.
+- Funciona só com CSS: o `<html>` ganha a classe `escuro` e o bloco `html.escuro` de `src/index.css` troca o valor
+  das cores (a escala `stone` é invertida e os tons claros de vermelho/laranja/amarelo viram fundos escuros).
+  Por isso as telas não precisam de classes `dark:`. Uma tela nova usando as mesmas cores já fica certa nos dois temas.
+- Um script pequeno no `index.html` aplica o tema antes de desenhar a página, para não piscar branco.
 
 ## Tela de crianças
 
@@ -71,6 +80,16 @@ As cores ficam em `src/index.css` (bloco `@theme`): `marca-*` (vermelho), `fundo
 - **Inativo**: a pessoa não consegue mais entrar e as salas dela ficam sem monitor. Nada é apagado.
 - **Nova senha**: deixe em branco para manter; ao trocar, a pessoa precisa entrar de novo.
 - Você não consegue desativar nem tirar o perfil de administrador do seu próprio acesso.
+
+## Histórico e auditoria
+
+- Linha do tempo agrupada por dia (Hoje, Ontem, ...), com hora, o que aconteceu, sobre quem e quem fez.
+  A cor indica a ação: verde (inclusão), laranja (alteração), vermelho (exclusão).
+- Filtros: **período** (hoje, 7 dias, 30 dias, tudo ou datas escolhidas), **assunto** (cadastro de crianças,
+  frequência, matrículas, salas e turmas, acessos, ocorrências), **ação**, **quem fez** e **criança** (busca por nome ou Código V).
+- Clique num registro para ver o **antes e depois** de cada campo, e os atalhos "Ver tudo de <criança>" e "Ver tudo de <pessoa>".
+- O histórico é preenchido pelo banco e não pode ser alterado nem apagado. Senhas nunca aparecem.
+- Na Visão geral, "Ver tudo →" na Atividade recente abre esta tela.
 
 ## Importação de planilha
 
@@ -122,6 +141,8 @@ e inclua o endereço do front em `DJANGO_CORS_ORIGINS` no backend.
 | `src/TelaSalas.tsx`, `src/salas.ts` | Salas, grade semanal de turmas, ocupação e matrículas |
 | `src/TelaMonitores.tsx`, `src/monitores.ts` | Acessos, salas de cada monitor e salas sem monitor |
 | `src/ui.tsx` | Peças comuns: aviso e janela (modal) |
+| `src/TelaHistorico.tsx`, `src/historico.ts` | Histórico: filtros, agrupamento por dia e "antes e depois" |
+| `src/tema.ts` | Tema claro/escuro (escolha salva e preferência do sistema) |
 | `src/calendario.ts` | Dias da semana, horários D1/D2 e turmas de cada dia |
 | `src/chamadaEstado.ts` | Marcações em rascunho, validação e envio |
 | `src/erros.ts` | Converte erros do backend em frases |

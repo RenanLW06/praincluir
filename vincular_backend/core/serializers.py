@@ -347,11 +347,65 @@ class OcorrenciaSerializer(serializers.ModelSerializer):
         return (valor or "").strip() or None
 
 
+def _id_do_registro(registro, campo):
+    valores = registro.valores_depois or registro.valores_antes or {}
+    valor = valores.get(campo)
+    return int(valor) if isinstance(valor, (int, str)) and str(valor).isdigit() else None
+
+
+def id_crianca_da_auditoria(registro):
+    if registro.tabela == "crianca":
+        return registro.registro_id
+    return _id_do_registro(registro, "crianca_id")
+
+
+def id_sala_da_auditoria(registro):
+    if registro.tabela == "sala":
+        return registro.registro_id
+    return _id_do_registro(registro, "sala_id")
+
+
+def nomes_para_auditoria(registros):
+    """Busca de uma vez os nomes citados numa página de auditoria (quem fez, criança, sala)."""
+    registros = list(registros)
+    usuarios = {r.usuario_id for r in registros if r.usuario_id}
+    usuarios |= {r.registro_id for r in registros if r.tabela == "usuario" and r.registro_id}
+    criancas = {i for i in map(id_crianca_da_auditoria, registros) if i}
+    salas = {i for i in map(id_sala_da_auditoria, registros) if i}
+    return {
+        "usuarios": dict(Usuario.objects.filter(pk__in=usuarios).values_list("pk", "nome")),
+        "criancas": dict(Crianca.objects.filter(pk__in=criancas).values_list("pk", "nome")),
+        "salas": dict(Sala.objects.filter(pk__in=salas).values_list("pk", "nome")),
+    }
+
+
 class AuditoriaSerializer(serializers.ModelSerializer):
+    """Os nomes vêm de `context["nomes"]` (veja nomes_para_auditoria); sem ele, ficam nulos."""
+
+    usuario_nome = serializers.SerializerMethodField()
+    crianca_id = serializers.SerializerMethodField()
+    crianca_nome = serializers.SerializerMethodField()
+    sala_nome = serializers.SerializerMethodField()
+
     class Meta:
         model = Auditoria
-        fields = ["id", "usuario_id", "data_hora", "tabela", "registro_id", "acao",
-                  "valores_antes", "valores_depois"]
+        fields = ["id", "usuario_id", "usuario_nome", "data_hora", "tabela", "registro_id", "acao",
+                  "valores_antes", "valores_depois", "crianca_id", "crianca_nome", "sala_nome"]
+
+    def _nome(self, grupo, chave):
+        return self.context.get("nomes", {}).get(grupo, {}).get(chave) if chave else None
+
+    def get_usuario_nome(self, registro):
+        return self._nome("usuarios", registro.usuario_id)
+
+    def get_crianca_id(self, registro):
+        return id_crianca_da_auditoria(registro)
+
+    def get_crianca_nome(self, registro):
+        return self._nome("criancas", id_crianca_da_auditoria(registro))
+
+    def get_sala_nome(self, registro):
+        return self._nome("salas", id_sala_da_auditoria(registro))
 
 
 class ChamadaRegistroSerializer(serializers.Serializer):

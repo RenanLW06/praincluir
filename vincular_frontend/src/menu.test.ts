@@ -24,6 +24,8 @@ test("hash válido abre a página; inválido, indisponível ou proibido volta ao
   assert.equal(paginaDoHash("#/salas", "monitor"), "presenca");
   assert.equal(paginaDoHash("#/monitores", "administrador"), "monitores");
   assert.equal(paginaDoHash("#/monitores", "monitor"), "presenca"); // só administrador gerencia acessos
+  assert.equal(paginaDoHash("#/historico", "administrador"), "historico");
+  assert.equal(paginaDoHash("#/historico", "monitor"), "presenca");
   assert.equal(paginaDoHash("#/qualquer", "monitor"), "presenca");
   assert.equal(paginaDoHash("", "administrador"), "visao");
 });

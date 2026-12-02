@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 
 import { textoDoErro } from "./api.ts";
 import { useAuth } from "./AuthContext.tsx";
+import { BotaoTema } from "./Layout.tsx";
 
 const CAMPO =
   "mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base focus:border-marca-600 focus:outline-none focus:ring-2 focus:ring-marca-200";
@@ -39,6 +40,9 @@ export default function Login() {
           <div className="leading-tight">
             <p className="text-sm font-extrabold uppercase tracking-wide md:text-lg">Plataforma de gestão</p>
             <p className="text-xs text-white/80 md:text-sm">Crianças e Salas</p>
+          </div>
+          <div className="ml-auto">
+            <BotaoTema />
           </div>
         </div>
       </header>

@@ -1,6 +1,6 @@
 import type { NomeIcone } from "./menu.ts";
 
-export type NomeIconeExtra = NomeIcone | "seta" | "alerta" | "lapis" | "download";
+export type NomeIconeExtra = NomeIcone | "seta" | "alerta" | "lapis" | "download" | "sol" | "lua";
 
 const TRACOS: Record<NomeIconeExtra | "contagem", string> = {
   painel: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
@@ -14,6 +14,8 @@ const TRACOS: Record<NomeIconeExtra | "contagem", string> = {
   alerta: "M12 4l9 16H3zM12 10v4M12 17.5v.01",
   lapis: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
   download: "M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14",
+  sol: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4",
+  lua: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z",
   contagem: "M5 12.5l4.5 4.5L19 7.5",
 };
 

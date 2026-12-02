@@ -250,6 +250,11 @@ export const api = {
     return pagina.results;
   },
 
+  /** Página do histórico; `consulta` vem de parametrosDoFiltro (historico.ts). */
+  historico(consulta: string): Promise<Pagina<RegistroAuditoria>> {
+    return requisicao<Pagina<RegistroAuditoria>>(`/auditoria/?${consulta}`);
+  },
+
   nomesUsuarios(): Promise<Record<number, string>> {
     return nomesPorId("/usuarios/?page_size=500");
   },
