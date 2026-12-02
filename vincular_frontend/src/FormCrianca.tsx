@@ -10,7 +10,7 @@ import type { CampoForm, ErrosForm, FormCrianca as Form } from "./criancaForm.ts
 import type { Crianca } from "./tipos.ts";
 
 export const CAMPO_CSS =
-  "mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200 disabled:bg-slate-100 disabled:text-slate-500";
+  "mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-base focus:border-marca-600 focus:outline-none focus:ring-2 focus:ring-marca-200 disabled:bg-stone-100 disabled:text-stone-500";
 
 const TAMANHO_MAXIMO_FOTO = 5 * 1024 * 1024;
 
@@ -24,14 +24,14 @@ interface CampoProps {
 
 function Campo({ rotulo, erro, dica, obrigatorio, children }: CampoProps) {
   return (
-    <label className="block text-sm font-medium text-slate-700">
+    <label className="block text-sm font-medium text-stone-700">
       {rotulo}
       {obrigatorio && <span className="text-red-600"> *</span>}
       {children}
       {erro ? (
         <span className="mt-1 block text-xs font-normal text-red-600">{erro}</span>
       ) : (
-        dica && <span className="mt-1 block text-xs font-normal text-slate-500">{dica}</span>
+        dica && <span className="mt-1 block text-xs font-normal text-stone-500">{dica}</span>
       )}
     </label>
   );
@@ -39,11 +39,14 @@ function Campo({ rotulo, erro, dica, obrigatorio, children }: CampoProps) {
 
 export function Iniciais({ nome, foto, tamanho = "h-10 w-10" }: { nome: string; foto: string | null; tamanho?: string }) {
   if (foto) {
-    return <img src={foto} alt="" className={`${tamanho} shrink-0 rounded-full object-cover ring-1 ring-slate-200`} />;
+    return <img src={foto} alt="" className={`${tamanho} shrink-0 rounded-full object-cover border border-borda`} />;
   }
   const letras = nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("");
+  // Cor fixa por nome, alternando entre vermelho, laranja e amarelo.
+  const cores = ["bg-marca-100 text-marca-700", "bg-laranja-100 text-laranja-700", "bg-amarelo-100 text-amarelo-700"];
+  const cor = cores[[...nome].reduce((soma, c) => soma + c.charCodeAt(0), 0) % cores.length];
   return (
-    <span className={`${tamanho} flex shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-semibold text-blue-700`}>
+    <span className={`${tamanho} flex shrink-0 items-center justify-center rounded-full text-sm font-bold ${cor}`}>
       {letras || "?"}
     </span>
   );
@@ -142,7 +145,7 @@ export default function FormCrianca({ crianca, aoFechar, aoSalvar }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-20 flex items-end justify-center bg-slate-900/40 sm:items-center sm:p-4"
+      className="fixed inset-0 z-20 flex items-end justify-center bg-stone-900/40 sm:items-center sm:p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) fechar();
       }}
@@ -154,18 +157,18 @@ export default function FormCrianca({ crianca, aoFechar, aoSalvar }: Props) {
         aria-labelledby="titulo-form-crianca"
         className="flex max-h-[95vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl sm:rounded-2xl"
       >
-        <header className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+        <header className="flex items-center justify-between gap-3 border-b border-stone-200 px-5 py-4">
           <div>
-            <h2 id="titulo-form-crianca" className="text-lg font-bold text-slate-900">
+            <h2 id="titulo-form-crianca" className="text-lg font-bold text-stone-900">
               {editando ? "Editar criança" : "Nova criança"}
             </h2>
-            {editando && <p className="text-xs text-slate-500">Código V: {crianca.codigo_v}</p>}
+            {editando && <p className="text-xs text-stone-500">Código V: {crianca.codigo_v}</p>}
           </div>
           <button
             type="button"
             onClick={fechar}
             aria-label="Fechar"
-            className="rounded-lg px-3 py-1.5 text-xl leading-none text-slate-500 hover:bg-slate-100"
+            className="rounded-xl px-3 py-1.5 text-xl leading-none text-stone-500 hover:bg-stone-100"
           >
             ×
           </button>
@@ -180,7 +183,7 @@ export default function FormCrianca({ crianca, aoFechar, aoSalvar }: Props) {
                   type="button"
                   onClick={() => entradaFoto.current?.click()}
                   disabled={salvando}
-                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                  className="rounded-xl border border-stone-300 px-3 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-100"
                 >
                   {fotoAtual ? "Trocar foto" : "Adicionar foto"}
                 </button>
@@ -189,7 +192,7 @@ export default function FormCrianca({ crianca, aoFechar, aoSalvar }: Props) {
                     type="button"
                     onClick={() => setFoto(crianca?.foto ? null : undefined)}
                     disabled={salvando}
-                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
+                    className="rounded-xl border border-stone-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50"
                   >
                     Remover foto
                   </button>
@@ -198,7 +201,7 @@ export default function FormCrianca({ crianca, aoFechar, aoSalvar }: Props) {
                   <button
                     type="button"
                     onClick={() => setFoto(undefined)}
-                    className="rounded-lg px-3 py-1.5 text-sm text-slate-500 underline"
+                    className="rounded-xl px-3 py-1.5 text-sm text-stone-500 underline"
                   >
                     Desfazer
                   </button>
@@ -207,7 +210,7 @@ export default function FormCrianca({ crianca, aoFechar, aoSalvar }: Props) {
               {erros.foto ? (
                 <p className="text-xs text-red-600">{erros.foto}</p>
               ) : (
-                <p className="text-xs text-slate-500">JPG ou PNG, até 5 MB.</p>
+                <p className="text-xs text-stone-500">JPG ou PNG, até 5 MB.</p>
               )}
               <input
                 ref={entradaFoto}
@@ -286,54 +289,54 @@ export default function FormCrianca({ crianca, aoFechar, aoSalvar }: Props) {
           </div>
 
           {editando && (
-            <fieldset className="rounded-xl border border-slate-200 p-4">
-              <legend className="px-1 text-sm font-medium text-slate-700">Situação</legend>
+            <fieldset className="rounded-xl border border-stone-200 p-4">
+              <legend className="px-1 text-sm font-medium text-stone-700">Situação</legend>
               <div className="flex flex-wrap gap-2">
                 {[
                   { valor: true, rotulo: "Ativa", ativo: "border-green-600 bg-green-600 text-white" },
-                  { valor: false, rotulo: "Desligada", ativo: "border-slate-600 bg-slate-600 text-white" },
+                  { valor: false, rotulo: "Desligada", ativo: "border-stone-600 bg-stone-600 text-white" },
                 ].map((opcao) => (
                   <button
                     key={opcao.rotulo}
                     type="button"
                     aria-pressed={form.ativo === opcao.valor}
                     onClick={() => alterar("ativo", opcao.valor)}
-                    className={`rounded-lg border px-4 py-2 text-sm font-semibold ${
+                    className={`rounded-xl border px-4 py-2 text-sm font-semibold ${
                       form.ativo === opcao.valor
                         ? opcao.ativo
-                        : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                        : "border-stone-300 bg-white text-stone-700 hover:bg-stone-100"
                     }`}
                   >
                     {opcao.rotulo}
                   </button>
                 ))}
               </div>
-              <p className="mt-2 text-xs text-slate-500">
+              <p className="mt-2 text-xs text-stone-500">
                 Criança desligada não aparece nas chamadas. Nada é apagado: o histórico continua guardado.
               </p>
             </fieldset>
           )}
 
           {erros.geral && (
-            <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-red-200">
+            <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 ring-1 ring-red-200">
               {erros.geral}
             </p>
           )}
         </div>
 
-        <footer className="flex justify-end gap-2 border-t border-slate-200 px-5 py-3">
+        <footer className="flex justify-end gap-2 border-t border-stone-200 px-5 py-3">
           <button
             type="button"
             onClick={fechar}
             disabled={salvando}
-            className="rounded-lg border border-slate-300 px-4 py-2 font-medium text-slate-700 hover:bg-slate-100"
+            className="rounded-xl border border-stone-300 px-4 py-2 font-medium text-stone-700 hover:bg-stone-100"
           >
             Cancelar
           </button>
           <button
             type="submit"
             disabled={salvando || (editando && !mudou)}
-            className="rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+            className="rounded-xl bg-marca-600 px-4 py-2 font-semibold text-white hover:bg-marca-700 disabled:opacity-50"
           >
             {salvando ? "Salvando..." : editando ? "Salvar alterações" : "Cadastrar"}
           </button>

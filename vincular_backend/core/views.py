@@ -301,7 +301,7 @@ CAMPOS_ATUALIZAVEIS = ["nome", "data_nascimento", "responsavel", "telefone", "co
 
 
 class ImportacaoCriancasView(ContextoAuditoriaMixin, APIView):
-    """POST multipart com o campo `arquivo` (.xlsx).
+    """POST multipart com o campo `arquivo` (.xlsx ou .csv).
 
     Sem `?confirmar=1` apenas simula e devolve a prévia. Com `?confirmar=1` grava tudo
     ou nada. A chave é o Código V: existente é atualizado, novo é criado. Células vazias

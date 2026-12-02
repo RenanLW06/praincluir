@@ -70,5 +70,51 @@ class PlanilhaTests(unittest.TestCase):
         self.assertEqual(registros[0]["codigo_v"], "V0001")
 
 
+def csv_em_memoria(texto, codificacao="utf-8", nome="criancas.csv"):
+    arquivo = io.BytesIO(texto.encode(codificacao))
+    arquivo.name = nome
+    return arquivo
+
+
+class CsvTests(unittest.TestCase):
+    def test_csv_do_excel_brasileiro_com_ponto_e_virgula_e_acentos(self):
+        texto = (
+            "Nome;Data de Nascimento;Código V;Nome do responsável;Telefone para contato;Código RM\n"
+            "Maria José;20/05/2016;V1;Ana;88999990001;\n"
+            "João;2017-01-02;V2;Rui;88999990002;RM9\n"
+        )
+        for codificacao in ("utf-8", "utf-8-sig", "cp1252"):
+            registros, erros = planilhas.validar_linhas(
+                planilhas.ler_linhas(csv_em_memoria(texto, codificacao)), hoje=dt.date(2026, 12, 1))
+            self.assertEqual(erros, [], codificacao)
+            self.assertEqual([r["nome"] for r in registros], ["Maria José", "João"], codificacao)
+            self.assertEqual(registros[1]["codigo_rm"], "RM9")
+            self.assertEqual(registros[0]["data_nascimento"], dt.date(2016, 5, 20))
+
+    def test_csv_com_virgula(self):
+        texto = "nome,data_nascimento,codigo_v,responsavel,telefone\nAna,10/03/2015,V1,Resp,8899\n"
+        registros, erros = planilhas.validar_linhas(planilhas.ler_linhas(csv_em_memoria(texto)))
+        self.assertEqual(erros, [])
+        self.assertEqual(registros[0]["codigo_v"], "V1")
+
+    def test_csv_com_erro_aponta_a_linha(self):
+        texto = (
+            "nome;data_nascimento;codigo_v;responsavel;telefone\n"
+            "Ana;10/03/2015;V1;Resp;8899\n"
+            "Bia;abc;V2;Resp;8898\n"
+        )
+        registros, erros = planilhas.validar_linhas(planilhas.ler_linhas(csv_em_memoria(texto)))
+        self.assertEqual(len(registros), 1)
+        self.assertEqual([e["linha"] for e in erros], [3])
+
+    def test_csv_sem_coluna_obrigatoria(self):
+        with self.assertRaises(planilhas.ErroPlanilha):
+            planilhas.ler_linhas(csv_em_memoria("nome;telefone\nAna;88\n"))
+
+    def test_csv_vazio(self):
+        with self.assertRaises(planilhas.ErroPlanilha):
+            planilhas.ler_linhas(csv_em_memoria(""))
+
+
 if __name__ == "__main__":
     unittest.main()

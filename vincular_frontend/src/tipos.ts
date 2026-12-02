@@ -60,6 +60,24 @@ export interface RegistroChamada {
   justificativa?: string;
 }
 
+export interface RegistroAuditoria {
+  id: number;
+  usuario_id: number | null;
+  data_hora: string;
+  tabela: string;
+  registro_id: number | null;
+  acao: "INSERT" | "UPDATE" | "DELETE";
+  valores_antes: Record<string, unknown> | null;
+  valores_depois: Record<string, unknown> | null;
+}
+
+export interface ResumoOperacao {
+  criancas: number;
+  salas: number;
+  turmas: number;
+  presencasHoje: number;
+}
+
 export interface Crianca {
   id: number;
   nome: string;
