@@ -297,6 +297,34 @@ def _para_json(valor):
     return valor.isoformat() if hasattr(valor, "isoformat") else valor
 
 
+def _chave_pessoa(nome, nascimento):
+    return (" ".join((nome or "").split()).casefold(), nascimento)
+
+
+def _semelhantes_sem_codigo(registros):
+    """Para linhas sem Código V: avisa se já existe alguém com o mesmo nome e nascimento
+    (no cadastro ou em outra linha da planilha), pois pode ser a mesma criança."""
+    sem_codigo = [r for r in registros if not r["codigo_v"]]
+    if not sem_codigo:
+        return {}
+    cadastradas = {}
+    for c in Crianca.objects.filter(data_nascimento__in={r["data_nascimento"] for r in sem_codigo}):
+        cadastradas.setdefault(_chave_pessoa(c.nome, c.data_nascimento), c.codigo_v)
+    avisos, vistas = {}, {}
+    for r in sem_codigo:
+        chave = _chave_pessoa(r["nome"], r["data_nascimento"])
+        if chave in cadastradas:
+            avisos[r["linha"]] = (
+                f"Já existe uma criança com este nome e nascimento (Código V {cadastradas[chave]}). "
+                "Se for a mesma, preencha o Código V na planilha para atualizar em vez de duplicar."
+            )
+        elif chave in vistas:
+            avisos[r["linha"]] = f"Mesmo nome e nascimento da linha {vistas[chave]}: confira se não é repetida."
+        else:
+            vistas[chave] = r["linha"]
+    return avisos
+
+
 CAMPOS_ATUALIZAVEIS = ["nome", "data_nascimento", "responsavel", "telefone", "codigo_rm", "distrito"]
 
 
@@ -304,8 +332,8 @@ class ImportacaoCriancasView(ContextoAuditoriaMixin, APIView):
     """POST multipart com o campo `arquivo` (.xlsx ou .csv).
 
     Sem `?confirmar=1` apenas simula e devolve a prévia. Com `?confirmar=1` grava tudo
-    ou nada. A chave é o Código V: existente é atualizado, novo é criado. Células vazias
-    não apagam dados já cadastrados.
+    ou nada. A chave é o Código V: existente é atualizado, novo é criado; sem Código V, a
+    criança é criada e o banco gera o código. Células vazias não apagam dados já cadastrados.
     """
 
     permission_classes = [EhAdministrador]
@@ -325,15 +353,20 @@ class ImportacaoCriancasView(ContextoAuditoriaMixin, APIView):
         registros, erros = planilhas.validar_linhas(linhas, hoje=timezone.localdate())
         existentes = {
             c.codigo_v: c
-            for c in Crianca.objects.filter(codigo_v__in=[r["codigo_v"] for r in registros])
+            for c in Crianca.objects.filter(codigo_v__in=[r["codigo_v"] for r in registros if r["codigo_v"]])
         }
-        novas, atualizar, sem_alteracao, detalhes = [], [], 0, []
+        semelhantes = _semelhantes_sem_codigo(registros)
+        novas, atualizar, sem_alteracao, detalhes, detalhes_novas = [], [], 0, [], []
         for r in registros:
-            atual = existentes.get(r["codigo_v"])
+            atual = existentes.get(r["codigo_v"]) if r["codigo_v"] else None
             item = {"linha": r["linha"], "codigo_v": r["codigo_v"], "nome": r["nome"]}
             if atual is None:
-                novas.append(Crianca(**{c: r[c] for c in CAMPOS_ATUALIZAVEIS + ["codigo_v"]}))
-                detalhes.append({**item, "acao": "nova", "alteracoes": {}})
+                # Sem Código V, o banco gera o próximo ao gravar.
+                dados = {c: r[c] for c in CAMPOS_ATUALIZAVEIS}
+                novas.append(Crianca(**dados, codigo_v=r["codigo_v"] or ""))
+                aviso = semelhantes.get(r["linha"])
+                detalhes.append({**item, "acao": "nova", "alteracoes": {}, **({"aviso": aviso} if aviso else {})})
+                detalhes_novas.append(detalhes[-1])
                 continue
             alteracoes = {}
             for campo in CAMPOS_ATUALIZAVEIS:
@@ -355,6 +388,10 @@ class ImportacaoCriancasView(ContextoAuditoriaMixin, APIView):
         aplicado = False
         if confirmar and not erros:
             Crianca.objects.bulk_create(novas, batch_size=500)
+            # Mostra o Código V que o banco gerou para cada criança nova.
+            gerados = dict(Crianca.objects.filter(pk__in=[c.pk for c in novas]).values_list("pk", "codigo_v"))
+            for crianca, detalhe in zip(novas, detalhes_novas):
+                detalhe["codigo_v"] = gerados.get(crianca.pk, detalhe["codigo_v"])
             if atualizar:
                 Crianca.objects.bulk_update(atualizar, CAMPOS_ATUALIZAVEIS, batch_size=500)
             aplicado = True
@@ -366,6 +403,7 @@ class ImportacaoCriancasView(ContextoAuditoriaMixin, APIView):
             "sem_alteracao": sem_alteracao,
             "erros": erros,
             "linhas": detalhes,
+            "avisos": sum(1 for d in detalhes if d.get("aviso")),
             "mensagem": (
                 "Importação concluída." if aplicado
                 else "Corrija os erros e envie de novo." if erros

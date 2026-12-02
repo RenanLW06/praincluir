@@ -62,9 +62,10 @@ Situações de presença: `presente`, `ausente`, `ausente_justificada` (justific
 ## Importação
 
 Formatos: `.xlsx` ou `.csv` (separador `;` ou `,`; UTF-8 ou o padrão do Excel em português).
-Colunas: `nome`, `data_nascimento`, `codigo_v`, `responsavel`, `telefone`, `codigo_rm` (opcional), `distrito` (opcional).
+Colunas: `nome`, `data_nascimento`, `codigo_v` (opcional), `responsavel`, `telefone`, `codigo_rm` (opcional), `distrito` (opcional).
 O cabeçalho aceita acentos e variações ("Código V", "Nome do responsável"...). A chave é o **Código V**:
-existente é atualizado, novo é criado. Células vazias não apagam dados já cadastrados.
+existente é atualizado, novo é criado. **Sem Código V**, a criança é cadastrada e o sistema gera o código;
+a prévia avisa (`aviso` na linha) se já houver alguém com o mesmo nome e nascimento. Células vazias não apagam dados já cadastrados.
 Se houver qualquer erro, **nada é gravado** e a resposta lista as linhas com problema.
 A resposta traz também `linhas`: para cada linha válida, a `acao` (`nova`, `atualizada`, `sem_alteracao`)
 e, nas atualizadas, `alteracoes` com `{campo: {antes, depois}}` — é o que a tela mostra na prévia.
@@ -77,6 +78,8 @@ então valem para qualquer caminho de acesso (API, importação, shell):
 - capacidade da turma, D1/D2 único por criança e conflito de horário na matrícula;
 - realocação só por administrador, de turma em que a criança está matriculada, pode passar de 6;
 - criança só entra na presença se estiver na lista de chamada do dia;
+- Código V gerado automaticamente quando o cadastro chega sem ele: `V0001`, `V0002`... (sequência `seq_codigo_v`,
+  que continua depois do maior `V<número>` já cadastrado e pula números usados à mão);
 - Código V imutável;
 - auditoria automática (quem, quando, antes/depois) em todas as tabelas de dados, imutável.
 

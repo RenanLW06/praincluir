@@ -67,8 +67,11 @@ class CriancaSerializer(serializers.ModelSerializer):
     """Versão completa (administrador): inclui telefone."""
 
     idade = serializers.SerializerMethodField()
-    codigo_v = serializers.CharField(max_length=50, validators=[UniqueValidator(
-        queryset=Crianca.objects.all(), message="Já existe uma criança com este Código V.")])
+    # Opcional no cadastro: em branco, o banco gera o próximo (V0001, V0002...).
+    codigo_v = serializers.CharField(
+        max_length=50, required=False, allow_blank=True,
+        validators=[UniqueValidator(
+            queryset=Crianca.objects.all(), message="Já existe uma criança com este Código V.")])
 
     class Meta:
         model = Crianca
@@ -90,6 +93,12 @@ class CriancaSerializer(serializers.ModelSerializer):
         if self.instance is not None and valor != self.instance.codigo_v:
             raise serializers.ValidationError("O Código V é permanente e não pode ser alterado.")
         return valor
+
+    def create(self, validated_data):
+        validated_data.setdefault("codigo_v", "")
+        crianca = super().create(validated_data)
+        crianca.refresh_from_db(fields=["codigo_v"])  # traz o código gerado pelo banco
+        return crianca
 
     def validate_codigo_rm(self, valor):
         return (valor or "").strip() or None

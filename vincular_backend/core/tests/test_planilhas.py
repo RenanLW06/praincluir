@@ -63,6 +63,13 @@ class PlanilhaTests(unittest.TestCase):
         arq = xlsx([CABECALHO, [None] * 6, ["Maria", dt.date(2016, 5, 20), "V1", "Ana", "8899", None]])
         self.assertEqual(len(planilhas.ler_linhas(arq)), 1)
 
+    def test_codigo_v_e_opcional(self):
+        arq = xlsx([["nome", "data_nascimento", "responsavel", "telefone"],
+                    ["Maria", "20/05/2016", "Ana", "8899"]])
+        registros, erros = planilhas.validar_linhas(planilhas.ler_linhas(arq))
+        self.assertEqual(erros, [])
+        self.assertIsNone(registros[0]["codigo_v"])
+
     def test_modelo_e_exportacao_geram_xlsx(self):
         conteudo = planilhas.modelo_importacao_criancas()
         registros, erros = planilhas.validar_linhas(planilhas.ler_linhas(io.BytesIO(conteudo)))

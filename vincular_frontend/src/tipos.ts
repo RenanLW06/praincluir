@@ -98,9 +98,10 @@ export type AcaoImportacao = "nova" | "atualizada" | "sem_alteracao";
 
 export interface LinhaImportacao {
   linha: number;
-  codigo_v: string;
+  codigo_v: string | null; // null: o sistema vai gerar ao confirmar
   nome: string;
   acao: AcaoImportacao;
+  aviso?: string; // ex.: possível criança repetida
   alteracoes: Record<string, { antes: string | null; depois: string | null }>;
   inativa?: boolean;
 }
@@ -112,5 +113,6 @@ export interface ResultadoImportacao {
   sem_alteracao: number;
   erros: { linha: number; erro: string }[];
   linhas: LinhaImportacao[];
+  avisos?: number;
   mensagem: string;
 }

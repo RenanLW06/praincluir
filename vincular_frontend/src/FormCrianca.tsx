@@ -245,13 +245,17 @@ export default function FormCrianca({ crianca, aoFechar, aoSalvar }: Props) {
             <Campo
               rotulo="Código V"
               erro={erros.codigo_v}
-              obrigatorio={!editando}
-              dica={editando ? "Permanente: não pode ser alterado." : "Não poderá ser alterado depois."}
+              dica={
+                editando
+                  ? "Permanente: não pode ser alterado."
+                  : "Deixe em branco: o sistema gera o próximo código ao salvar. Só preencha se a criança já tiver um."
+              }
             >
               <input
                 className={CAMPO_CSS}
                 value={form.codigo_v}
                 disabled={editando}
+                placeholder={editando ? undefined : "Gerado automaticamente"}
                 onChange={(e) => alterar("codigo_v", e.target.value)}
               />
             </Campo>
