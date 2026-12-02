@@ -2,7 +2,7 @@
 
 React + TypeScript + Tailwind CSS (Vite), no visual da plataforma (cabeçalho vermelho-tijolo, menu lateral e cartões).
 Telas prontas: **login**, **Visão geral** (administrador), **Presença** (monitor e administrador),
-**Crianças** (administrador edita; monitor consulta) e **Importação** de planilha (administrador).
+**Crianças** (administrador edita; monitor consulta), **Salas e turmas** e **Importação** de planilha (administrador).
 As demais telas do menu aparecem como **Em breve**.
 
 ## Antes de começar
@@ -31,8 +31,9 @@ Se o PowerShell reclamar de "execução de scripts desabilitada" ao rodar o `npm
 | Visão geral | Administrador | Total de crianças, salas ativas, turmas, presenças de hoje, acesso rápido e atividade recente (vem da auditoria) |
 | Presença | Administrador e monitor | Chamada por data e turma |
 | Crianças | Administrador (edita) e monitor (só consulta as crianças das suas turmas, sem telefone) | Lista, busca, filtros, cadastro, edição com foto, desligar/reativar e exportação |
+| Salas e turmas | Administrador | Salas (com monitor), grade semanal de turmas por ano, capacidade e matrículas |
 | Importação | Administrador | Planilha `.xlsx` ou `.csv`: conferir (prévia) e confirmar |
-| Salas e turmas, Monitores, Histórico e auditoria | — | Ainda não construídas ("Em breve") |
+| Monitores, Histórico e auditoria | — | Ainda não construídas ("Em breve") |
 
 O monitor entra direto em Presença. A página atual fica no endereço (`#/presenca`), então o F5 e o botão "voltar" funcionam.
 As cores ficam em `src/index.css` (bloco `@theme`): `marca-*` (vermelho), `fundo`, `borda` e `laranja`.
@@ -45,6 +46,19 @@ As cores ficam em `src/index.css` (bloco `@theme`): `marca-*` (vermelho), `fundo
 - No cadastro, o **Código V** pode ficar em branco: o sistema gera o próximo (V0001, V0002...) e o aviso mostra qual foi.
 - **Desligar / reativar**: a criança desligada sai das chamadas, mas nada é apagado.
 - **+ Nova criança** cadastra; **Exportar planilha** baixa o cadastro.
+
+## Salas e turmas
+
+- À esquerda, as salas (nome, monitor, nº de turmas e vagas ocupadas). **+ Nova sala** cria; **Editar sala** troca nome,
+  monitor ou desativa. O monitor da sala é quem vê as turmas dela e faz a chamada.
+- À direita, a **grade da semana** da sala no ano escolhido: linhas de segunda (turma A) a sexta (turma E) e colunas
+  D1/D2 em 1º e 2º tempo. **+ Criar** abre uma turma (capacidade 6) naquele dia e horário.
+- As cores mostram a ocupação: cinza (vazia), amarelo (com vagas), laranja (última vaga), vermelho (lotada).
+- Clicar numa turma abre o painel: crianças matriculadas, **Matricular** (busca por nome ou Código V), **Encerrar**
+  (a matrícula termina hoje; o histórico fica) ou **Desfazer** (matrícula feita hoje por engano), capacidade e,
+  se estiver vazia, excluir a turma.
+- As regras de matrícula (lotação, mesmo dia, mesmo horário D1/D2, uma atividade por tempo) são do banco:
+  quando algo não encaixa, a mensagem aparece no painel.
 
 ## Importação de planilha
 
@@ -93,6 +107,7 @@ e inclua o endereço do front em `DJANGO_CORS_ORIGINS` no backend.
 | `src/TelaCriancas.tsx`, `src/FormCrianca.tsx` | Lista, cadastro e edição de crianças |
 | `src/criancaForm.ts` | Validação do formulário, o que mudou e erros por campo |
 | `src/TelaImportacao.tsx` | Importação de planilha (conferir e confirmar) |
+| `src/TelaSalas.tsx`, `src/salas.ts` | Salas, grade semanal de turmas, ocupação e matrículas |
 | `src/calendario.ts` | Dias da semana, horários D1/D2 e turmas de cada dia |
 | `src/chamadaEstado.ts` | Marcações em rascunho, validação e envio |
 | `src/erros.ts` | Converte erros do backend em frases |

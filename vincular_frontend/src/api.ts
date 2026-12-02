@@ -1,7 +1,7 @@
 import { mensagemDeErro } from "./erros.ts";
 import type {
-  ChamadaDia, Crianca, DiaTurma, Pagina, RegistroAuditoria, RegistroChamada, ResultadoImportacao,
-  ResumoOperacao, Sessao, Turma,
+  ChamadaDia, Crianca, DiaTurma, Matricula, Pagina, RegistroAuditoria, RegistroChamada, ResultadoImportacao,
+  ResumoOperacao, Sala, Sessao, Turma, UsuarioResumo,
 } from "./tipos.ts";
 
 // Em desenvolvimento, "/api" é repassado ao Django pelo Vite (veja vite.config.ts).
@@ -54,7 +54,7 @@ export function textoDoErro(erro: unknown): string {
 }
 
 interface Opcoes {
-  metodo?: "GET" | "POST" | "PATCH";
+  metodo?: "GET" | "POST" | "PATCH" | "DELETE";
   /** Objeto (vai como JSON) ou FormData (vai como multipart, ex.: foto e planilha). */
   corpo?: unknown;
   autenticada?: boolean;
@@ -256,5 +256,57 @@ export const api = {
 
   nomesCriancas(): Promise<Record<number, string>> {
     return nomesPorId("/criancas/?page_size=500");
+  },
+
+  // ------------------------------------------------ salas, turmas e matrículas
+  async salas(): Promise<Sala[]> {
+    const pagina = await requisicao<Pagina<Sala>>("/salas/?page_size=500&ordering=nome");
+    return pagina.results;
+  },
+
+  salvarSala(id: number | null, corpo: Partial<Pick<Sala, "nome" | "profissional" | "ativa">>): Promise<Sala> {
+    return id === null
+      ? requisicao<Sala>("/salas/", { metodo: "POST", corpo })
+      : requisicao<Sala>(`/salas/${id}/`, { metodo: "PATCH", corpo });
+  },
+
+  async monitores(): Promise<UsuarioResumo[]> {
+    const pagina = await requisicao<Pagina<UsuarioResumo>>("/usuarios/?perfil=monitor&ativo=true&page_size=500");
+    return pagina.results;
+  },
+
+  async turmasDoAno(ano: number): Promise<Turma[]> {
+    const pagina = await requisicao<Pagina<Turma>>(`/turmas/?ano=${ano}&page_size=500`);
+    return pagina.results;
+  },
+
+  criarTurma(dados: Pick<Turma, "sala" | "letra" | "horario" | "tempo" | "ano" | "capacidade">): Promise<Turma> {
+    return requisicao<Turma>("/turmas/", { metodo: "POST", corpo: dados });
+  },
+
+  alterarCapacidade(turmaId: number, capacidade: number): Promise<Turma> {
+    return requisicao<Turma>(`/turmas/${turmaId}/`, { metodo: "PATCH", corpo: { capacidade } });
+  },
+
+  excluirTurma(turmaId: number): Promise<null> {
+    return requisicao<null>(`/turmas/${turmaId}/`, { metodo: "DELETE" });
+  },
+
+  async matriculasDaTurma(turmaId: number): Promise<Matricula[]> {
+    const pagina = await requisicao<Pagina<Matricula>>(`/matriculas/?turma=${turmaId}&ativa=1&page_size=500`);
+    return pagina.results;
+  },
+
+  matricular(crianca: number, turma: number): Promise<Matricula> {
+    return requisicao<Matricula>("/matriculas/", { metodo: "POST", corpo: { crianca, turma } });
+  },
+
+  encerrarMatricula(id: number, dataFim: string): Promise<Matricula> {
+    return requisicao<Matricula>(`/matriculas/${id}/`, { metodo: "PATCH", corpo: { data_fim: dataFim } });
+  },
+
+  /** Só para desfazer uma matrícula feita por engano (sem presenças registradas). */
+  removerMatricula(id: number): Promise<null> {
+    return requisicao<null>(`/matriculas/${id}/`, { metodo: "DELETE" });
   },
 };

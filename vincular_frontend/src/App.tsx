@@ -5,6 +5,7 @@ import Login from "./Login.tsx";
 import TelaChamada from "./TelaChamada.tsx";
 import TelaCriancas from "./TelaCriancas.tsx";
 import TelaImportacao from "./TelaImportacao.tsx";
+import TelaSalas from "./TelaSalas.tsx";
 import { usePagina } from "./usePagina.ts";
 import type { Usuario } from "./tipos.ts";
 
@@ -17,6 +18,7 @@ function Conteudo({ usuario, sair }: { usuario: Usuario; sair: () => Promise<voi
       {pagina === "presenca" && <TelaChamada />}
       {pagina === "criancas" && <TelaCriancas perfil={usuario.perfil} />}
       {pagina === "importacao" && <TelaImportacao />}
+      {pagina === "salas" && <TelaSalas />}
     </Layout>
   );
 }
