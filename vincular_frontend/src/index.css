@@ -7,6 +7,7 @@
   --color-marca-50: #fdf3f0;
   --color-marca-100: #fbe6e0;
   --color-marca-200: #f5cbc1;
+  --color-marca-300: #ec9d90;
   --color-marca-600: #a93429;
   --color-marca-700: #8f2b22;
 
@@ -25,6 +26,9 @@
   --color-amarelo-200: #f9e08a;
   --color-amarelo-400: #f2b705;
   --color-amarelo-700: #8a6200;
+
+  /* Superfície dos cartões (bg-white); no tema escuro vira um marrom bem escuro */
+  --color-superficie: #ffffff;
 }
 
 html {
@@ -34,3 +38,73 @@ html {
 body {
   background-color: var(--color-fundo);
 }
+
+/* ------------------------------------------------------------------ tema escuro
+   Liga com a classe "escuro" no <html> (veja src/tema.ts).
+   As telas usam as mesmas classes do Tailwind; aqui só trocamos o valor das cores:
+   a escala "stone" é invertida (texto claro, fundos escuros) e os tons claros de
+   vermelho/laranja/amarelo viram fundos escuros com texto claro. */
+html.escuro {
+  color-scheme: dark;
+
+  --color-fundo: #15110f;
+  --color-borda: #3a302b;
+  --color-superficie: #211a17;
+
+  --color-stone-50: #2a221e;
+  --color-stone-100: #322925;
+  --color-stone-200: #3e342f;
+  --color-stone-300: #51463f;
+  --color-stone-400: #85776f;
+  --color-stone-500: #a89b94;
+  --color-stone-600: #c4b9b3;
+  --color-stone-700: #dad1cc;
+  --color-stone-800: #e9e2de;
+  --color-stone-900: #f6f1ee;
+
+  --color-marca-50: #331814;
+  --color-marca-100: #46201a;
+  --color-marca-200: #6f2e25;
+  --color-marca-300: #9a4a3e;
+  --color-marca-600: #d4473a;
+  --color-marca-700: #f3988b;
+
+  --color-laranja-50: #34200f;
+  --color-laranja-100: #472b14;
+  --color-laranja-200: #6c401c;
+  --color-laranja-600: #f28b4c;
+  --color-laranja-700: #f7a774;
+
+  --color-amarelo-50: #30260c;
+  --color-amarelo-100: #40320e;
+  --color-amarelo-200: #6a5414;
+  --color-amarelo-700: #f3cb52;
+
+  --color-red-50: #3a1616;
+  --color-red-100: #4a1c1c;
+  --color-red-200: #6e2a2a;
+  --color-red-700: #fca5a5;
+  --color-red-800: #fecaca;
+
+  --color-green-50: #10261a;
+  --color-green-100: #15321f;
+  --color-green-200: #1f4a2c;
+  --color-green-700: #86efac;
+  --color-green-800: #a7f3d0;
+
+  --color-amber-50: #30260c;
+  --color-amber-200: #6a5414;
+  --color-amber-600: #fbbf24;
+  --color-amber-800: #fcd34d;
+}
+
+/* Fora das camadas do Tailwind, então valem por cima das classes utilitárias. */
+html.escuro .bg-white { background-color: var(--color-superficie); }
+html.escuro .bg-white\/95 { background-color: color-mix(in oklab, var(--color-superficie) 95%, transparent); }
+html.escuro .bg-stone-900\/40 { background-color: rgb(0 0 0 / 0.6); }
+/* Fundos fortes com texto branco continuam escuros. */
+html.escuro .bg-stone-600 { background-color: #57504b; }
+html.escuro .border-stone-600 { border-color: #57504b; }
+html.escuro .hover\:bg-marca-700:hover { background-color: #b63b2f; }
+html.escuro header.bg-marca-600 { background-color: #7d241c; }
+html.escuro img { opacity: 0.92; }

@@ -34,7 +34,7 @@ export const MENU: ItemMenu[] = [
   { id: "presenca", rotulo: "Presença", icone: "presenca", descricao: "Registrar frequência e faltas", disponivel: true, perfis: ["administrador", "monitor"] },
   { id: "monitores", rotulo: "Monitores", icone: "monitores", descricao: "Acessos e salas de cada monitor", disponivel: true, perfis: ["administrador"] },
   { id: "importacao", rotulo: "Importação", icone: "importacao", descricao: "Enviar planilhas Excel ou CSV", disponivel: true, perfis: ["administrador"] },
-  { id: "historico", rotulo: "Histórico e auditoria", icone: "historico", descricao: "Quem alterou o quê", disponivel: false, perfis: ["administrador"] },
+  { id: "historico", rotulo: "Histórico e auditoria", icone: "historico", descricao: "Quem alterou o quê", disponivel: true, perfis: ["administrador"] },
 ];
 
 export function menuDoPerfil(perfil: Perfil): ItemMenu[] {

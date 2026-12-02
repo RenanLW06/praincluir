@@ -69,6 +69,11 @@ export interface RegistroAuditoria {
   acao: "INSERT" | "UPDATE" | "DELETE";
   valores_antes: Record<string, unknown> | null;
   valores_depois: Record<string, unknown> | null;
+  // Nomes resolvidos pelo backend (podem faltar em respostas antigas).
+  usuario_nome?: string | null;
+  crianca_id?: number | null;
+  crianca_nome?: string | null;
+  sala_nome?: string | null;
 }
 
 export interface ResumoOperacao {

@@ -52,7 +52,7 @@ O monitor é ligado às turmas pela sala (`sala.profissional`).
 | `/api/turmas/{id}/chamada/` | **POST** `{"data": "...", "registros": [{"crianca": 1, "situacao": "presente"}]}` grava a chamada inteira |
 | `/api/presencas/` | consulta/edição de presenças individuais |
 | `/api/ocorrencias/` | comentários/ocorrências por criança |
-| `/api/auditoria/` | log somente leitura (admin). Filtros: `tabela`, `registro_id`, `usuario_id`, `acao`, `data_hora__gte/lte` |
+| `/api/auditoria/` | log somente leitura (admin). Filtros: `tabela`, `tabela__in=a,b`, `registro_id`, `usuario_id`, `acao`, `crianca=<id>` (tudo ligado à criança), `de`/`ate` (AAAA-MM-DD, horário local). Cada item traz `usuario_nome`, `crianca_id`, `crianca_nome` e `sala_nome` |
 | `POST /api/importacao/criancas/` | planilha `.xlsx` ou `.csv` no campo `arquivo`. Sem `?confirmar=1` só mostra a prévia |
 | `GET /api/importacao/criancas/modelo/` | baixa a planilha-modelo |
 | `GET /api/exportacao/criancas/` | exporta o cadastro (admin) |
