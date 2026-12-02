@@ -2,6 +2,7 @@
 from django.contrib.auth.password_validation import validate_password
 from django.utils import timezone
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 
 from .models import (
     Auditoria, Crianca, DiaTurma, Matricula, Ocorrencia, Presenca,
@@ -66,6 +67,8 @@ class CriancaSerializer(serializers.ModelSerializer):
     """Versão completa (administrador): inclui telefone."""
 
     idade = serializers.SerializerMethodField()
+    codigo_v = serializers.CharField(max_length=50, validators=[UniqueValidator(
+        queryset=Crianca.objects.all(), message="Já existe uma criança com este Código V.")])
 
     class Meta:
         model = Crianca
@@ -83,6 +86,7 @@ class CriancaSerializer(serializers.ModelSerializer):
         return valor
 
     def validate_codigo_v(self, valor):
+        valor = valor.strip()
         if self.instance is not None and valor != self.instance.codigo_v:
             raise serializers.ValidationError("O Código V é permanente e não pode ser alterado.")
         return valor

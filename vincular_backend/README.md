@@ -65,6 +65,8 @@ Colunas: `nome`, `data_nascimento`, `codigo_v`, `responsavel`, `telefone`, `codi
 O cabeçalho aceita acentos e variações ("Código V", "Nome do responsável"...). A chave é o **Código V**:
 existente é atualizado, novo é criado. Células vazias não apagam dados já cadastrados.
 Se houver qualquer erro, **nada é gravado** e a resposta lista as linhas com problema.
+A resposta traz também `linhas`: para cada linha válida, a `acao` (`nova`, `atualizada`, `sem_alteracao`)
+e, nas atualizadas, `alteracoes` com `{campo: {antes, depois}}` — é o que a tela mostra na prévia.
 
 ## Onde ficam as regras
 

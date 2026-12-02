@@ -59,3 +59,40 @@ export interface RegistroChamada {
   situacao: Situacao;
   justificativa?: string;
 }
+
+export interface Crianca {
+  id: number;
+  nome: string;
+  data_nascimento: string; // AAAA-MM-DD
+  idade: number;
+  codigo_v: string;
+  responsavel: string;
+  telefone?: string; // só chega para o administrador
+  codigo_rm: string | null;
+  foto: string | null; // URL
+  distrito: string | null;
+  ativo: boolean;
+  criado_em?: string;
+  atualizado_em?: string;
+}
+
+export type AcaoImportacao = "nova" | "atualizada" | "sem_alteracao";
+
+export interface LinhaImportacao {
+  linha: number;
+  codigo_v: string;
+  nome: string;
+  acao: AcaoImportacao;
+  alteracoes: Record<string, { antes: string | null; depois: string | null }>;
+  inativa?: boolean;
+}
+
+export interface ResultadoImportacao {
+  aplicado: boolean;
+  novas: number;
+  atualizadas: number;
+  sem_alteracao: number;
+  erros: { linha: number; erro: string }[];
+  linhas: LinhaImportacao[];
+  mensagem: string;
+}
