@@ -293,6 +293,10 @@ def _resposta_xlsx(conteudo, nome_arquivo):
     return resposta
 
 
+def _para_json(valor):
+    return valor.isoformat() if hasattr(valor, "isoformat") else valor
+
+
 CAMPOS_ATUALIZAVEIS = ["nome", "data_nascimento", "responsavel", "telefone", "codigo_rm", "distrito"]
 
 
@@ -323,22 +327,29 @@ class ImportacaoCriancasView(ContextoAuditoriaMixin, APIView):
             c.codigo_v: c
             for c in Crianca.objects.filter(codigo_v__in=[r["codigo_v"] for r in registros])
         }
-        novas, atualizar, sem_alteracao = [], [], 0
+        novas, atualizar, sem_alteracao, detalhes = [], [], 0, []
         for r in registros:
             atual = existentes.get(r["codigo_v"])
+            item = {"linha": r["linha"], "codigo_v": r["codigo_v"], "nome": r["nome"]}
             if atual is None:
                 novas.append(Crianca(**{c: r[c] for c in CAMPOS_ATUALIZAVEIS + ["codigo_v"]}))
+                detalhes.append({**item, "acao": "nova", "alteracoes": {}})
                 continue
-            mudou = False
+            alteracoes = {}
             for campo in CAMPOS_ATUALIZAVEIS:
                 novo = r.get(campo)
-                if novo is not None and getattr(atual, campo) != novo:
+                antigo = getattr(atual, campo)
+                if novo is not None and antigo != novo:
+                    alteracoes[campo] = {"antes": _para_json(antigo), "depois": _para_json(novo)}
                     setattr(atual, campo, novo)
-                    mudou = True
-            if mudou:
+            if alteracoes:
                 atualizar.append(atual)
+                detalhes.append({**item, "acao": "atualizada", "alteracoes": alteracoes,
+                                 "inativa": not atual.ativo})
             else:
                 sem_alteracao += 1
+                detalhes.append({**item, "acao": "sem_alteracao", "alteracoes": {},
+                                 "inativa": not atual.ativo})
 
         confirmar = request.query_params.get("confirmar") in ("1", "true", "sim")
         aplicado = False
@@ -354,6 +365,7 @@ class ImportacaoCriancasView(ContextoAuditoriaMixin, APIView):
             "atualizadas": len(atualizar),
             "sem_alteracao": sem_alteracao,
             "erros": erros,
+            "linhas": detalhes,
             "mensagem": (
                 "Importação concluída." if aplicado
                 else "Corrija os erros e envie de novo." if erros

@@ -4,11 +4,12 @@ Rodar:  python manage.py test
 Todos os dados abaixo são sintéticos.
 """
 import io
+import tempfile
 from datetime import date
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import DatabaseError, transaction
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from openpyxl import Workbook
 from rest_framework.test import APIClient
 
@@ -76,7 +77,9 @@ class CadastroTests(BaseApi):
         c = self.crianca(1)
         corpo = {"nome": "Outra", "data_nascimento": "2016-02-02", "codigo_v": c.codigo_v,
                  "responsavel": "Resp", "telefone": "8811111111"}
-        self.assertEqual(self.admin_api.post("/api/criancas/", corpo, format="json").status_code, 400)
+        duplicada = self.admin_api.post("/api/criancas/", corpo, format="json")
+        self.assertEqual(duplicada.status_code, 400)
+        self.assertEqual(duplicada.json()["codigo_v"], ["Já existe uma criança com este Código V."])
         resposta = self.admin_api.patch(f"/api/criancas/{c.pk}/", {"codigo_v": "OUTRO"}, format="json")
         self.assertEqual(resposta.status_code, 400)
         c.refresh_from_db()
@@ -94,6 +97,34 @@ class CadastroTests(BaseApi):
         self.assertEqual(len(admin), 2)
         self.assertIn("telefone", admin[0])
         self.assertIsNotNone(de_fora)
+
+    def test_admin_edita_dados_e_desliga_crianca(self):
+        c = self.crianca(1)
+        resposta = self.admin_api.patch(
+            f"/api/criancas/{c.pk}/",
+            {"nome": "Nome Corrigido", "telefone": "8899990000", "distrito": "  ", "ativo": False},
+            format="json")
+        self.assertEqual(resposta.status_code, 200, resposta.content)
+        c.refresh_from_db()
+        self.assertEqual((c.nome, c.telefone, c.distrito, c.ativo),
+                         ("Nome Corrigido", "8899990000", None, False))
+
+    def test_foto_enviada_e_removida_por_multipart(self):
+        c = self.crianca(1)
+        with tempfile.TemporaryDirectory() as pasta, override_settings(MEDIA_ROOT=pasta):
+            foto = SimpleUploadedFile("foto.png", png_1x1(), content_type="image/png")
+            resposta = self.admin_api.patch(f"/api/criancas/{c.pk}/", {"foto": foto}, format="multipart")
+            self.assertEqual(resposta.status_code, 200, resposta.content)
+            self.assertIn("/media/criancas/", resposta.json()["foto"])
+            resposta = self.admin_api.patch(f"/api/criancas/{c.pk}/", {"foto": ""}, format="multipart")
+            self.assertEqual(resposta.status_code, 200, resposta.content)
+            self.assertIsNone(resposta.json()["foto"])
+
+    def test_monitor_nao_edita_crianca(self):
+        c = self.crianca(1)
+        self.matricular(c, self.a_d1_t1)
+        resposta = self.monitor_api.patch(f"/api/criancas/{c.pk}/", {"nome": "X"}, format="json")
+        self.assertEqual(resposta.status_code, 403)
 
     def test_monitor_nao_cria_crianca(self):
         corpo = {"nome": "X", "data_nascimento": "2016-02-02", "codigo_v": "T999",
@@ -263,6 +294,13 @@ class AuditoriaTests(BaseApi):
         self.assertEqual(acoes, ["INSERT", "UPDATE"])
 
 
+def png_1x1():
+    from PIL import Image
+    saida = io.BytesIO()
+    Image.new("RGB", (1, 1)).save(saida, format="PNG")
+    return saida.getvalue()
+
+
 def planilha(linhas):
     wb = Workbook()
     ws = wb.active
@@ -308,6 +346,21 @@ class ImportacaoTests(BaseApi):
         self.assertEqual(existente.nome, "Novo Nome")
         self.assertEqual(existente.telefone, "8844444444")
         self.assertEqual(Crianca.objects.count(), 1)
+
+    def test_previa_detalha_cada_linha(self):
+        existente = self.crianca(1)
+        linhas = [["Novo Nome", "01/01/2016", existente.codigo_v, "Responsavel", existente.telefone],
+                  ["Bia", "12/04/2016", "T701", "Resp", "8833333334"],
+                  [existente.nome, "01/01/2016", "T999", "Responsavel", "1"]]
+        self.crianca(999)
+        corpo = self.enviar(linhas).json()
+        por_codigo = {item["codigo_v"]: item for item in corpo["linhas"]}
+        self.assertEqual(por_codigo[existente.codigo_v]["acao"], "atualizada")
+        self.assertEqual(por_codigo[existente.codigo_v]["alteracoes"],
+                         {"nome": {"antes": "Crianca 1", "depois": "Novo Nome"}})
+        self.assertEqual(por_codigo["T701"]["acao"], "nova")
+        self.assertEqual(por_codigo["T999"]["alteracoes"]["telefone"]["depois"], "1")
+        self.assertEqual(Crianca.objects.get(codigo_v=existente.codigo_v).nome, "Crianca 1")
 
     def test_monitor_nao_importa_nem_exporta_cadastro(self):
         self.assertEqual(self.monitor_api.get("/api/exportacao/criancas/").status_code, 403)

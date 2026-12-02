@@ -1,6 +1,6 @@
 import { mensagemDeErro } from "./erros.ts";
 import type {
-  ChamadaDia, DiaTurma, Pagina, RegistroChamada, Sessao, Turma,
+  ChamadaDia, Crianca, DiaTurma, Pagina, RegistroChamada, ResultadoImportacao, Sessao, Turma,
 } from "./tipos.ts";
 
 // Em desenvolvimento, "/api" é repassado ao Django pelo Vite (veja vite.config.ts).
@@ -37,11 +37,14 @@ export function aoSessaoExpirar(acao: (() => void) | null): void {
 
 export class ErroApi extends Error {
   status: number;
+  /** Corpo da resposta de erro (ex.: erros por campo do Django REST Framework). */
+  dados: unknown;
 
-  constructor(mensagem: string, status: number) {
+  constructor(mensagem: string, status: number, dados: unknown = null) {
     super(mensagem);
     this.name = "ErroApi";
     this.status = status;
+    this.dados = dados;
   }
 }
 
@@ -50,15 +53,18 @@ export function textoDoErro(erro: unknown): string {
 }
 
 interface Opcoes {
-  metodo?: "GET" | "POST";
+  metodo?: "GET" | "POST" | "PATCH";
+  /** Objeto (vai como JSON) ou FormData (vai como multipart, ex.: foto e planilha). */
   corpo?: unknown;
   autenticada?: boolean;
 }
 
-async function requisicao<T>(caminho: string, opcoes: Opcoes = {}): Promise<T> {
+async function enviar(caminho: string, opcoes: Opcoes, accept: string): Promise<Response> {
   const { metodo = "GET", corpo, autenticada = true } = opcoes;
-  const cabecalhos: Record<string, string> = { Accept: "application/json" };
-  if (corpo !== undefined) cabecalhos["Content-Type"] = "application/json";
+  const cabecalhos: Record<string, string> = { Accept: accept };
+  const multipart = corpo instanceof FormData;
+  // No multipart, o navegador define o Content-Type com o "boundary" sozinho.
+  if (corpo !== undefined && !multipart) cabecalhos["Content-Type"] = "application/json";
   const sessao = lerSessao();
   if (autenticada && sessao) cabecalhos["Authorization"] = `Token ${sessao.token}`;
 
@@ -67,7 +73,7 @@ async function requisicao<T>(caminho: string, opcoes: Opcoes = {}): Promise<T> {
     resposta = await fetch(`${BASE}${caminho}`, {
       method: metodo,
       headers: cabecalhos,
-      body: corpo === undefined ? undefined : JSON.stringify(corpo),
+      body: corpo === undefined ? undefined : multipart ? corpo : JSON.stringify(corpo),
     });
   } catch {
     throw new ErroApi("Não foi possível falar com o servidor. Confira se a API está ligada.", 0);
@@ -78,7 +84,22 @@ async function requisicao<T>(caminho: string, opcoes: Opcoes = {}): Promise<T> {
     aoExpirar?.();
     throw new ErroApi("Sua sessão expirou. Entre novamente.", 401);
   }
+  return resposta;
+}
 
+async function lerErro(resposta: Response): Promise<ErroApi> {
+  let dados: unknown = null;
+  try {
+    dados = JSON.parse(await resposta.text());
+  } catch {
+    dados = null;
+  }
+  return new ErroApi(mensagemDeErro(dados, `Erro ${resposta.status} no servidor.`), resposta.status, dados);
+}
+
+async function requisicao<T>(caminho: string, opcoes: Opcoes = {}): Promise<T> {
+  const resposta = await enviar(caminho, opcoes, "application/json");
+  if (!resposta.ok) throw await lerErro(resposta);
   const texto = await resposta.text();
   let dados: unknown = null;
   if (texto) {
@@ -88,11 +109,33 @@ async function requisicao<T>(caminho: string, opcoes: Opcoes = {}): Promise<T> {
       dados = null;
     }
   }
-  if (!resposta.ok) {
-    throw new ErroApi(mensagemDeErro(dados, `Erro ${resposta.status} no servidor.`), resposta.status);
-  }
   return dados as T;
 }
+
+/** Baixa um arquivo da API (com o token) e oferece para salvar no computador. */
+async function baixar(caminho: string, nomePadrao: string): Promise<void> {
+  const resposta = await enviar(caminho, {}, "*/*");
+  if (!resposta.ok) throw await lerErro(resposta);
+  const disposicao = resposta.headers.get("Content-Disposition") ?? "";
+  const nome = /filename="([^"]+)"/.exec(disposicao)?.[1] ?? nomePadrao;
+  const url = URL.createObjectURL(await resposta.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = nome;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export interface FiltroCriancas {
+  busca?: string;
+  ativo?: "" | "true" | "false";
+  semTurma?: boolean;
+  pagina?: number;
+}
+
+export const TAMANHO_PAGINA_CRIANCAS = 50;
 
 export const api = {
   async entrar(login: string, senha: string): Promise<Sessao> {
@@ -125,6 +168,41 @@ export const api = {
 
   chamada(turmaId: number, data: string): Promise<ChamadaDia> {
     return requisicao<ChamadaDia>(`/turmas/${turmaId}/chamada/?data=${data}`);
+  },
+
+  criancas(filtro: FiltroCriancas = {}): Promise<Pagina<Crianca>> {
+    const params = new URLSearchParams({ page_size: String(TAMANHO_PAGINA_CRIANCAS) });
+    if (filtro.busca?.trim()) params.set("search", filtro.busca.trim());
+    if (filtro.ativo) params.set("ativo", filtro.ativo);
+    if (filtro.semTurma) params.set("sem_turma", "1");
+    if (filtro.pagina && filtro.pagina > 1) params.set("page", String(filtro.pagina));
+    return requisicao<Pagina<Crianca>>(`/criancas/?${params.toString()}`);
+  },
+
+  crianca(id: number): Promise<Crianca> {
+    return requisicao<Crianca>(`/criancas/${id}/`);
+  },
+
+  /** Cria (sem id) ou altera (com id). Use FormData quando houver foto. */
+  salvarCrianca(id: number | null, corpo: Record<string, unknown> | FormData): Promise<Crianca> {
+    return id === null
+      ? requisicao<Crianca>("/criancas/", { metodo: "POST", corpo })
+      : requisicao<Crianca>(`/criancas/${id}/`, { metodo: "PATCH", corpo });
+  },
+
+  importarCriancas(arquivo: File, confirmar: boolean): Promise<ResultadoImportacao> {
+    const corpo = new FormData();
+    corpo.append("arquivo", arquivo);
+    const sufixo = confirmar ? "?confirmar=1" : "";
+    return requisicao<ResultadoImportacao>(`/importacao/criancas/${sufixo}`, { metodo: "POST", corpo });
+  },
+
+  baixarModeloImportacao(): Promise<void> {
+    return baixar("/importacao/criancas/modelo/", "modelo_importacao_criancas.xlsx");
+  },
+
+  exportarCriancas(somenteAtivas: boolean): Promise<void> {
+    return baixar(`/exportacao/criancas/${somenteAtivas ? "?ativo=1" : ""}`, "criancas.xlsx");
   },
 
   salvarChamada(turmaId: number, data: string, registros: RegistroChamada[]): Promise<ChamadaDia> {
