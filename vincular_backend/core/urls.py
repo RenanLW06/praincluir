@@ -13,6 +13,7 @@ router.register("matriculas", views.MatriculaViewSet, basename="matricula")
 router.register("realocacoes", views.RealocacaoViewSet, basename="realocacao")
 router.register("presencas", views.PresencaViewSet, basename="presenca")
 router.register("ocorrencias", views.OcorrenciaViewSet, basename="ocorrencia")
+router.register("diarios", views.DiarioSalaViewSet, basename="diario")
 router.register("auditoria", views.AuditoriaViewSet, basename="auditoria")
 
 urlpatterns = [

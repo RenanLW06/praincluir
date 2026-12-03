@@ -88,9 +88,15 @@ export function descreverAtividade(reg: RegistroAuditoria, nomes: NomesConhecido
       titulo = exclusao ? "Realocação desfeita" : "Realocação registrada";
       detalhe = `${nomeCrianca} · ${dataCurta(base["data"])}`;
       break;
-    case "ocorrencia":
-      titulo = exclusao ? "Ocorrência removida" : inclusao ? "Ocorrência registrada" : "Ocorrência editada";
+    case "ocorrencia": {
+      const [tipo, o] = base["tipo"] === "evolucao" ? ["Evolução", "a"] : ["Ocorrido", "o"];
+      titulo = `${tipo} ${exclusao ? "removid" : inclusao ? "registrad" : "editad"}${o}`;
       detalhe = nomeCrianca;
+      break;
+    }
+    case "diario_sala":
+      titulo = exclusao ? "Página do diário removida" : inclusao ? "Diário da sala escrito" : "Diário da sala editado";
+      detalhe = `${texto(reg.sala_nome ?? "") || "Sala"} · ${dataCurta(base["data"])}`;
       break;
     case "usuario":
       titulo = inclusao ? "Usuário criado" : exclusao ? "Usuário removido" : "Usuário editado";

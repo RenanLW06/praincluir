@@ -4,6 +4,7 @@ import type { FormEvent, ReactNode } from "react";
 import { api, textoDoErro } from "./api.ts";
 import { hojeISO } from "./calendario.ts";
 import { formatarDataBR } from "./criancaForm.ts";
+import DiarioSala from "./DiarioSala.tsx";
 import { CAMPO_CSS, Iniciais } from "./FormCrianca.tsx";
 import Icone from "./Icones.tsx";
 import { Cabecalho } from "./Layout.tsx";
@@ -542,6 +543,7 @@ export default function TelaSalas() {
   const [busca, setBusca] = useState("");
   const [situacao, setSituacao] = useState<FiltroSituacao>("todas");
   const [visao, setVisao] = useState<Visao>(visaoSalva);
+  const [abaSala, setAbaSala] = useState<"grade" | "diario">("grade");
   const [salaId, setSalaId] = useState<number | null>(null);
   const [editandoSala, setEditandoSala] = useState<{ sala: Sala | null } | null>(null);
   const [turmaAberta, setTurmaAberta] = useState<number | null>(null);
@@ -844,6 +846,19 @@ export default function TelaSalas() {
                     </div>
                   </div>
 
+                  <div role="tablist" aria-label="O que ver da sala" className="mb-4 inline-flex rounded-xl bg-stone-100 p-1">
+                    <button type="button" role="tab" aria-selected={abaSala === "grade"} onClick={() => setAbaSala("grade")} className={abaCss(abaSala === "grade")}>
+                      Grade e turmas
+                    </button>
+                    <button type="button" role="tab" aria-selected={abaSala === "diario"} onClick={() => setAbaSala("diario")} className={abaCss(abaSala === "diario")}>
+                      Diário da sala
+                    </button>
+                  </div>
+
+                  {abaSala === "diario" ? (
+                    <DiarioSala key={sala.id} sala={sala} empilhado />
+                  ) : (
+                  <>
                   <div className="overflow-x-auto">
                     <table className="w-full min-w-[420px] border-separate border-spacing-1.5 text-sm">
                       <thead>
@@ -911,6 +926,8 @@ export default function TelaSalas() {
                   <div className="mt-3">
                     <Legenda dica="Clique numa turma para ver e matricular crianças; em “+ Criar” para abrir uma turma." />
                   </div>
+                  </>
+                  )}
                 </section>
               )}
             </div>

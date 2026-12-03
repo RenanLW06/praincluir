@@ -75,3 +75,21 @@ test("criança sem nome conhecido e tabela desconhecida não quebram", () => {
   const b = descreverAtividade(registro({ tabela: "outra", acao: "DELETE" }), NOMES);
   assert.equal(b.titulo, "outra (DELETE)");
 });
+
+test("registros da criança e diário da sala no histórico", () => {
+  const evolucao = descreverAtividade(registro({
+    tabela: "ocorrencia", valores_depois: { crianca_id: 2, tipo: "evolucao", data: "2026-11-06", texto: "x" },
+  }), NOMES);
+  assert.equal(evolucao.titulo, "Evolução registrada");
+  assert.equal(evolucao.detalhe, "Criança demonstrativa 02");
+  const ocorrido = descreverAtividade(registro({
+    tabela: "ocorrencia", acao: "UPDATE",
+    valores_antes: { crianca_id: 2, tipo: "ocorrido", texto: "a" }, valores_depois: { crianca_id: 2, tipo: "ocorrido", texto: "b" },
+  }), NOMES);
+  assert.equal(ocorrido.titulo, "Ocorrido editado");
+  const diario = descreverAtividade(registro({
+    tabela: "diario_sala", sala_nome: "Judô", valores_depois: { sala_id: 3, data: "2026-11-06", texto: "x" },
+  }), NOMES);
+  assert.equal(diario.titulo, "Diário da sala escrito");
+  assert.equal(diario.detalhe, "Judô · 06/11/2026");
+});
