@@ -36,6 +36,40 @@ export interface Pagina<T> {
   results: T[];
 }
 
+/** Uma criança dentro de um grupo de possíveis duplicadas. */
+export interface CriancaDuplicada {
+  id: number;
+  nome: string;
+  codigo_v: string;
+  data_nascimento: string | null;
+  responsavel: string | null;
+  telefone: string | null;
+  criado_em: string;
+  salas: string[];
+  presencas: number;
+  registros: number;
+}
+
+export interface GrupoDuplicadas {
+  nome: string;
+  confianca: "alta" | "conferir";
+  sugerida: number;
+  criancas: CriancaDuplicada[];
+}
+
+export interface ResultadoJuncao {
+  manter: number;
+  duplicada: number;
+  codigo_v_desligado: string;
+  matriculas: number;
+  matriculas_encerradas: number;
+  presencas: number;
+  presencas_repetidas: number;
+  realocacoes: number;
+  registros: number;
+  campos_completados: string[];
+}
+
 export interface RegistroAuditoria {
   id: number;
   usuario_id: number | null;

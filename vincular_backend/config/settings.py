@@ -1,4 +1,5 @@
 import os
+import sys
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -125,7 +126,9 @@ LOGGING = {
     },
     "root": {"handlers": ["console"], "level": env("DJANGO_LOG_LEVEL", "INFO")},
     "loggers": {
-        "django.request": {"handlers": ["console"], "level": "WARNING", "propagate": False},
+        # Nos testes, os 400/403 esperados não poluem a saída.
+        "django.request": {"handlers": ["console"], "level": "ERROR" if "test" in sys.argv else "WARNING",
+                           "propagate": False},
         "django.db.backends": {"level": "WARNING"},
     },
 }

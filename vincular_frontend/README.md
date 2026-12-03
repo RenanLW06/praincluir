@@ -30,7 +30,7 @@ Se o PowerShell reclamar de "execução de scripts desabilitada" ao rodar o `npm
 |---|---|---|
 | Visão geral | Administrador | Total de crianças, salas ativas, turmas, presenças de hoje, acesso rápido e atividade recente (vem da auditoria) |
 | Presença | Administrador | Presença pela criança, na entrada: busca pelo nome, salas, aulas do dia e frequência |
-| Relatórios | Administrador | Painel de presenças por dia, semana ou mês; geral, por sala e por horário (D1/D2), com gráficos, mapa de calor e crianças que mais faltaram |
+| Relatórios | Administrador | Painel de presenças por dia, semana ou mês; geral, por sala e por horário (D1/D2), com gráficos, mapa de calor, crianças que mais faltaram e **busca ativa** (quem faltou 3, 4 ou 5+ aulas seguidas, com botões de ligar e WhatsApp). **Baixar Excel** leva tudo numa planilha; **Imprimir / PDF** sai sem menu e no tema claro |
 | Registros das crianças | Administrador e monitor | Botão **Registros** na lista de crianças: ocorridos e evoluções em linha do tempo |
 | Diário das salas | Administrador e monitor | Uma página por dia contando como foi a sala (também na tela de Salas, aba **Diário da sala**) |
 | Crianças | Administrador (edita) e monitor (só consulta as crianças das suas turmas, sem telefone) | Lista, busca, filtros, cadastro, edição com foto, desligar/reativar e exportação |
@@ -54,8 +54,13 @@ As cores ficam em `src/index.css` (bloco `@theme`): `marca-*` (vermelho), `fundo
 ## Tela de crianças
 
 - Busca (nome, Código V, Código RM, responsável), filtro **Ativas / Desligadas / Todas** e **Só sem turma**; 50 por página.
-- O administrador clica numa criança para **editar**: nome, nascimento, responsável, telefone, Código RM, distrito e foto.
-  O **Código V** aparece bloqueado (é permanente). Só o que mudou é enviado.
+- Clicar numa criança abre a **ficha**: dados, salas, frequência do ano, últimas presenças e registros, com
+  **Imprimir**, **Registros** e (administrador) **Editar cadastro**: nome, nascimento, responsável, telefone, Código RM,
+  distrito e foto (JPG, PNG ou WEBP, até 5 MB). O **Código V** aparece bloqueado (é permanente). Só o que mudou é enviado.
+- **Pendências do cadastro** (administrador): possíveis **duplicadas** (mesmo nome) abrem uma janela que compara os
+  cadastros lado a lado; escolha qual fica e clique em **Juntar** (tudo da outra passa para ela) ou **São pessoas
+  diferentes**. **Ativas sem sala** aplica o filtro dessas crianças.
+- **Crachás com QR**: escolha a sala e imprima (8 por folha A4). O QR tem o Código V.
 - No cadastro, o **Código V** pode ficar em branco: o sistema gera o próximo (V0001, V0002...) e o aviso mostra qual foi.
 - **Desligar / reativar**: a criança desligada sai das chamadas, mas nada é apagado.
 - **+ Nova criança** cadastra; **Exportar planilha** baixa o cadastro.
@@ -141,6 +146,10 @@ ele só vê as crianças das salas dele.
 
 - Digite o **nome** ou o **Código V** na busca. Cada resultado mostra as salas da criança ("Quarta · D1 · Judô"),
   o que ajuda quando há nomes repetidos. Se só uma criança aparecer, Enter já escolhe.
+- **Crachá**: um leitor de código USB/Bluetooth (que "digita" o código e aperta Enter) ou o Código V digitado + Enter
+  abre a criança direto. Em Chrome/Edge (Android e computador), o botão **📷 Ler crachá** usa a câmera (precisa de https).
+- **Sem internet**: a marcação fica guardada no aparelho (aviso amarelo com quantas faltam) e é enviada sozinha quando a
+  conexão volta (ou em **Tentar enviar agora**). Não feche a aba antes do aviso sumir. Procurar crianças novas precisa de internet.
 - Aparecem as **salas** da criança, as **aulas do dia** e a **frequência** do ano (porcentagem, presenças, faltas,
   justificadas e o histórico por mês).
 - **Presente em todas as aulas de hoje** marca D1 e D2 de uma vez; o cursor volta para a busca, pronto para a próxima criança.
@@ -152,13 +161,16 @@ ele só vê as crianças das salas dele.
 ## Conferências
 
 ```powershell
-npm test            # testes das regras das telas (datas, presença, menu, painel, formulário da criança, erros)
+npm test            # testes das regras das telas (datas, presença, fila offline, Código V, menu, painel, formulário, erros)
+npm run lint        # ESLint
 npm run typecheck   # confere os tipos do TypeScript
 npm run build       # gera a versão de produção em dist/
 ```
 
-Para produção, defina `VITE_API_URL` (ex.: `https://api.exemplo.com/api`) antes do `npm run build`
-e inclua o endereço do front em `DJANGO_CORS_ORIGINS` no backend.
+Para colocar no ar com Docker (site e API no mesmo endereço, HTTPS automático), veja [`../deploy/README.md`](../deploy/README.md).
+Em outro arranjo, defina `VITE_API_URL` (ex.: `https://api.exemplo.com/api`) antes do `npm run build`
+e inclua o endereço do front em `DJANGO_CORS_ORIGINS` no backend. `VITE_DDD_PADRAO` (ex.: `85`) completa telefones
+salvos sem DDD no WhatsApp da busca ativa.
 
 ## Estrutura
 
@@ -170,7 +182,10 @@ e inclua o endereço do front em `DJANGO_CORS_ORIGINS` no backend.
 | `src/Dashboard.tsx`, `src/atividade.ts` | Visão geral e a frase de cada item da atividade recente |
 | `src/menu.ts`, `src/usePagina.ts` | Itens do menu por perfil e página atual no endereço |
 | `src/TelaPresenca.tsx`, `src/PresencaPorCrianca.tsx` | Tela de presença (busca da criança, aulas do dia, frequência) |
-| `src/TelaCriancas.tsx`, `src/FormCrianca.tsx` | Lista, cadastro e edição de crianças |
+| `src/TelaCriancas.tsx`, `src/FormCrianca.tsx`, `src/FichaCrianca.tsx` | Lista, ficha, cadastro e edição de crianças |
+| `src/JuntarDuplicadas.tsx` | Crianças cadastradas em dobro: comparar e juntar |
+| `src/Crachas.tsx`, `src/codigoV.ts` | Crachás com QR e leitura do Código V |
+| `src/filaOffline.ts` | Presenças marcadas sem internet, guardadas e enviadas depois |
 | `src/criancaForm.ts` | Validação do formulário, o que mudou e erros por campo |
 | `src/TelaImportacao.tsx` | Importação de planilha (conferir e confirmar) |
 | `src/TelaImportacaoMatriculas.tsx` | Importação das planilhas dos dias (salas, turmas e matrículas) |

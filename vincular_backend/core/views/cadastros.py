@@ -1,7 +1,7 @@
 """Usuários, crianças, salas, turmas, matrículas e realocações."""
 import mimetypes
 
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.http import FileResponse, Http404
 from django.utils import timezone
 from rest_framework import serializers
@@ -11,7 +11,8 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from ..models import Auditoria, DiaTurma, Matricula, Presenca, Realocacao, Sala, Usuario
+from .. import duplicados
+from ..models import Auditoria, Crianca, DiaTurma, Matricula, Presenca, Realocacao, Sala, Usuario
 from ..permissions import AdminEscreveDemaisLeem, EhAdministrador, eh_administrador
 from ..serializers import (
     CriancaMonitorSerializer,
@@ -50,7 +51,13 @@ class CriancaViewSet(BaseViewSet):
     def get_queryset(self):
         consulta = criancas_visiveis(self.request.user)
         if self.request.query_params.get("sem_turma") in ("1", "true"):
-            consulta = consulta.exclude(matriculas__data_fim__isnull=True)  # "sem grupo"
+            # "Sem sala": nenhuma matrícula em andamento (inclui quem nunca teve matrícula; um
+            # exclude(matriculas__data_fim__isnull=True) deixaria essas de fora pelo LEFT JOIN).
+            em_andamento = Matricula.objects.filter(crianca=OuterRef("pk"), data_fim__isnull=True)
+            consulta = consulta.filter(~Exists(em_andamento))
+        sala = self.request.query_params.get("sala")
+        if sala and sala.isdigit():  # quem está hoje numa sala (para os crachás, por exemplo)
+            consulta = consulta.filter(matriculas__data_fim__isnull=True, matriculas__turma__sala_id=int(sala)).distinct()
         return consulta
 
     def get_serializer_class(self):
@@ -92,6 +99,36 @@ class CriancaViewSet(BaseViewSet):
         # A URL muda quando a foto muda (?v=...), então pode ficar no cache do navegador, só dele.
         resposta["Cache-Control"] = "private, max-age=604800"
         return resposta
+
+    # ------------------------------------------------ crianças cadastradas em dobro
+    @action(detail=False, methods=["get"], permission_classes=[EhAdministrador])
+    def duplicadas(self, request):
+        """Grupos de crianças ativas com o mesmo nome, com o que cada uma tem (salas, presenças...)."""
+        grupos = duplicados.listar_duplicadas()
+        return Response({"count": len(grupos), "results": grupos})
+
+    @action(detail=True, methods=["post"], permission_classes=[EhAdministrador])
+    def juntar(self, request, pk=None):
+        """POST {"duplicada": id}: leva tudo da duplicada para esta e desliga a duplicada."""
+        manter = self.get_object()
+        duplicada = request.data.get("duplicada")
+        if not str(duplicada).isdigit():
+            raise serializers.ValidationError({"duplicada": ["Informe a criança duplicada."]})
+        try:
+            resultado = duplicados.juntar(manter.pk, int(duplicada))
+        except duplicados.ErroJuncao as erro:
+            raise serializers.ValidationError({"duplicada": [str(erro)]}) from erro
+        return Response(resultado)
+
+    @action(detail=True, methods=["post"], permission_classes=[EhAdministrador])
+    def diferentes(self, request, pk=None):
+        """POST {"outra": id}: são pessoas diferentes (homônimas); some da lista de duplicadas."""
+        crianca = self.get_object()
+        outra = request.data.get("outra")
+        if not str(outra).isdigit() or int(outra) == crianca.pk or not Crianca.objects.filter(pk=outra).exists():
+            raise serializers.ValidationError({"outra": ["Criança inválida."]})
+        duplicados.marcar_como_diferentes(crianca.pk, int(outra))
+        return Response(status=204)
 
     @action(detail=True, methods=["get"], permission_classes=[EhAdministrador])
     def historico(self, request, pk=None):

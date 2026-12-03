@@ -11,7 +11,7 @@ from .cadastros import (
     TurmaViewSet,
     UsuarioViewSet,
 )
-from .painel import RelatorioPresencasView
+from .painel import BuscaAtivaView, ExportarRelatorioView, RelatorioPresencasView
 from .planilhas import (
     ExportacaoCriancasView,
     ExportacaoPresencasView,
@@ -23,7 +23,7 @@ from .presenca import PresencaViewSet
 from .registros import DiarioSalaViewSet, OcorrenciaViewSet
 
 __all__ = [
-    "AuditoriaViewSet", "CriancaViewSet", "DiaTurmaViewSet", "DiarioSalaViewSet", "EuView",
+    "AuditoriaViewSet", "BuscaAtivaView", "ExportarRelatorioView", "CriancaViewSet", "DiaTurmaViewSet", "DiarioSalaViewSet", "EuView",
     "ExportacaoCriancasView", "ExportacaoPresencasView", "ImportacaoCriancasView", "ImportacaoMatriculasView",
     "LoginView", "LogoutView", "MatriculaViewSet", "ModeloImportacaoCriancasView", "OcorrenciaViewSet",
     "PresencaViewSet", "RealocacaoViewSet", "RelatorioPresencasView", "SalaViewSet", "TurmaViewSet",

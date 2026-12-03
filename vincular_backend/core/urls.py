@@ -27,5 +27,7 @@ urlpatterns = [
     path("exportacao/criancas/", views.ExportacaoCriancasView.as_view()),
     path("exportacao/presencas/", views.ExportacaoPresencasView.as_view()),
     path("relatorios/presencas/", views.RelatorioPresencasView.as_view()),
+    path("relatorios/presencas/excel/", views.ExportarRelatorioView.as_view()),
+    path("relatorios/busca-ativa/", views.BuscaAtivaView.as_view()),
     path("", include(router.urls)),
 ]

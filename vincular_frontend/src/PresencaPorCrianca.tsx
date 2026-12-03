@@ -1,23 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 
-import { api, textoDoErro } from "./api.ts";
+import { api, ErroApi, lerSessao, textoDoErro } from "./api.ts";
 import { dataValida, formatarData, hojeISO, nomeDoDia } from "./calendario.ts";
+import { aplicarNaTela, enfileirar, enviarFila, pendentesDe } from "./filaOffline.ts";
+import type { ResultadoEnvio } from "./filaOffline.ts";
+import { codigoVLido } from "./codigoV.ts";
 import { Iniciais } from "./FormCrianca.tsx";
-import { agruparPorMes, aulaVizinha, dataSugerida, diasComAula, ROTULO_SITUACAO } from "./presencaCrianca.ts";
+import { agruparPorMes, aulaVizinha, COR_SITUACAO, dataSugerida, diasComAula, ROTULO_SITUACAO } from "./presencaCrianca.ts";
 import { COLUNAS_GRADE } from "./salas.ts";
-import { Aviso } from "./ui.tsx";
+import { Aviso, Modal } from "./ui.tsx";
 import type { AulaDaCrianca, Crianca, PresencasDaCrianca, Situacao, TurmaDaCrianca } from "./tipos.ts";
 
 const DIAS_CURTOS: Record<number, string> = { 1: "Segunda", 2: "Terça", 3: "Quarta", 4: "Quinta", 5: "Sexta", 6: "Sábado", 7: "Domingo" };
 const ESPERA_BUSCA_MS = 300;
-
-const COR_SITUACAO: Record<Situacao, string> = {
-  presente: "bg-green-100 text-green-800",
-  atrasado: "bg-amber-100 text-amber-800",
-  ausente: "bg-red-100 text-red-700",
-  ausente_justificada: "bg-blue-100 text-blue-800",
-};
 
 const BOTOES: { valor: Situacao; rotulo: string; ativo: string }[] = [
   { valor: "presente", rotulo: "Presente", ativo: "border-green-600 bg-green-600 text-white" },
@@ -35,12 +31,90 @@ function rotuloTurma(t: TurmaDaCrianca): string {
   return `${DIAS_CURTOS[t.dia_semana] ?? t.letra} · ${t.horario} · ${t.sala}`;
 }
 
+// ---------------------------------------------------------------- leitura do crachá pela câmera
+interface DetectorDeCodigo {
+  detect(fonte: HTMLVideoElement): Promise<{ rawValue: string }[]>;
+}
+type ConstrutorDetector = new (opcoes: { formats: string[] }) => DetectorDeCodigo;
+
+function construtorDetector(): ConstrutorDetector | null {
+  return (window as unknown as { BarcodeDetector?: ConstrutorDetector }).BarcodeDetector ?? null;
+}
+
+/** A câmera lê QR sozinha no Chrome/Edge do Android e do computador; nos outros, use um leitor USB ou digite o código. */
+function cameraDisponivel(): boolean {
+  return construtorDetector() !== null && !!navigator.mediaDevices?.getUserMedia;
+}
+
+function LeitorCamera({ aoLer, aoFechar }: { aoLer: (codigo: string) => void; aoFechar: () => void }) {
+  const video = useRef<HTMLVideoElement | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [lidoInvalido, setLidoInvalido] = useState<string | null>(null);
+  const aoLerRef = useRef(aoLer);
+  useEffect(() => {
+    aoLerRef.current = aoLer;
+  }, [aoLer]);
+
+  useEffect(() => {
+    let fluxo: MediaStream | null = null;
+    let relogio = 0;
+    let ativo = true;
+    const Detector = construtorDetector();
+    if (!Detector) return;
+    const detector = new Detector({ formats: ["qr_code", "code_128", "code_39"] });
+    navigator.mediaDevices
+      .getUserMedia({ video: { facingMode: "environment" }, audio: false })
+      .then(async (f) => {
+        if (!ativo) return f.getTracks().forEach((t) => t.stop());
+        fluxo = f;
+        if (!video.current) return;
+        video.current.srcObject = f;
+        await video.current.play();
+        const procurar = async () => {
+          if (!ativo || !video.current) return;
+          try {
+            for (const achado of await detector.detect(video.current)) {
+              const codigo = codigoVLido(achado.rawValue);
+              if (codigo) return aoLerRef.current(codigo);
+              setLidoInvalido(achado.rawValue);
+            }
+          } catch {
+            // quadro ainda não pronto: tenta no próximo
+          }
+          relogio = window.setTimeout(() => void procurar(), 250);
+        };
+        void procurar();
+      })
+      .catch(() => setErro("Não deu para abrir a câmera. Permita o uso da câmera para este site (o endereço precisa ser https)."));
+    return () => {
+      ativo = false;
+      window.clearTimeout(relogio);
+      fluxo?.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
+
+  return (
+    <Modal titulo="Ler crachá" subtitulo="Aponte a câmera para o QR do crachá." aoFechar={aoFechar}>
+      {erro ? (
+        <Aviso tipo="erro">{erro}</Aviso>
+      ) : (
+        <div className="relative overflow-hidden rounded-xl bg-black">
+          <video ref={video} muted playsInline className="aspect-video w-full object-cover" />
+          <div className="pointer-events-none absolute inset-0 m-auto h-1/2 w-1/2 max-w-56 rounded-xl border-4 border-white/80" aria-hidden="true" />
+        </div>
+      )}
+      {lidoInvalido && <p className="text-sm text-stone-600">Li “{lidoInvalido}”, mas não é um Código V.</p>}
+    </Modal>
+  );
+}
+
 // ---------------------------------------------------------------- busca
 function BuscaCrianca({ aoEscolher, campoRef }: { aoEscolher: (c: Crianca) => void; campoRef: RefObject<HTMLInputElement | null> }) {
   const [texto, setTexto] = useState("");
   const [resultados, setResultados] = useState<Crianca[] | null>(null);
   const [buscando, setBuscando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [lendo, setLendo] = useState(false);
   const pedido = useRef(0);
 
   useEffect(() => {
@@ -78,6 +152,26 @@ function BuscaCrianca({ aoEscolher, campoRef }: { aoEscolher: (c: Crianca) => vo
     aoEscolher(c);
   }
 
+  /** Código V exato (crachá lido por leitor, câmera ou digitado + Enter): abre a criança direto. */
+  async function abrirPeloCodigo(codigo: string) {
+    pedido.current += 1; // descarta a busca por texto que estiver no meio do caminho
+    setBuscando(true);
+    try {
+      const pagina = await api.criancas({ busca: codigo, comSalas: true });
+      const exata = pagina.results.find((c) => c.codigo_v.toUpperCase() === codigo);
+      if (exata) escolher(exata);
+      else {
+        setTexto(codigo);
+        setResultados(pagina.results);
+      }
+      setErro(null);
+    } catch (e) {
+      setErro(textoDoErro(e));
+    } finally {
+      setBuscando(false);
+    }
+  }
+
   return (
     <div className="relative">
       <label htmlFor="busca-crianca" className="sr-only">Buscar criança</label>
@@ -95,15 +189,41 @@ function BuscaCrianca({ aoEscolher, campoRef }: { aoEscolher: (c: Crianca) => vo
           autoComplete="off"
           onChange={(e) => setTexto(e.target.value)}
           onKeyDown={(e) => {
-            // Enter só escolhe quando a busca achou uma criança só (evita marcar a criança errada).
-            if (e.key === "Enter" && resultados && resultados.length === 1) escolher(resultados[0]);
+            // Enter só escolhe com Código V exato ou quando a busca achou uma criança só (evita marcar a criança errada).
+            if (e.key === "Enter") {
+              const codigo = codigoVLido(texto);
+              if (codigo) void abrirPeloCodigo(codigo);
+              else if (resultados && resultados.length === 1) escolher(resultados[0]);
+            }
             if (e.key === "Escape") setTexto("");
           }}
-          placeholder="Digite o nome ou o Código V da criança..."
+          placeholder="Digite o nome ou o Código V (ou passe o crachá no leitor)..."
           className="min-w-0 flex-1 bg-transparent py-3.5 text-base focus:outline-none"
         />
         {buscando && <span className="text-xs text-stone-400">buscando...</span>}
+        {cameraDisponivel() && (
+          <button
+            type="button"
+            onClick={() => setLendo(true)}
+            title="Ler o QR do crachá com a câmera"
+            className="-mr-2 shrink-0 rounded-xl px-3 py-2 text-sm font-semibold text-marca-700 hover:bg-marca-50"
+          >
+            📷 <span className="hidden sm:inline">Ler crachá</span>
+          </button>
+        )}
       </div>
+      {lendo && (
+        <LeitorCamera
+          aoFechar={() => {
+            setLendo(false);
+            campoRef.current?.focus();
+          }}
+          aoLer={(codigo) => {
+            setLendo(false);
+            void abrirPeloCodigo(codigo);
+          }}
+        />
+      )}
       {erro && <p className="mt-2 text-sm text-red-700">{erro}</p>}
       {resultados && (
         <ul
@@ -233,7 +353,82 @@ function CartaoAula({ aula, salvando, aoMarcar }: {
 }
 
 // ---------------------------------------------------------------- tela
+const SINCRONIZAR_A_CADA_MS = 30_000;
+
+/** Marcações guardadas sem internet: envia sozinho quando a conexão volta (e a cada 30 s). */
+function useFilaOffline() {
+  const usuario = lerSessao()?.usuario.id ?? null;
+  const [pendentes, setPendentes] = useState(() => (usuario === null ? 0 : pendentesDe(localStorage, usuario).length));
+  const [ultimoEnvio, setUltimoEnvio] = useState<ResultadoEnvio | null>(null);
+  const enviando = useRef(false);
+
+  const sincronizar = useRef(async () => {
+    if (usuario === null || enviando.current || pendentesDe(localStorage, usuario).length === 0) return;
+    enviando.current = true;
+    try {
+      const r = await enviarFila(localStorage, usuario, (p) =>
+        api.marcarPresenca(p.crianca, { data: p.data, turma: p.turma, situacao: p.situacao, justificativa: p.justificativa }));
+      setPendentes(r.restantes);
+      if (r.enviadas || r.recusadas.length) setUltimoEnvio(r);
+    } finally {
+      enviando.current = false;
+    }
+  });
+
+  useEffect(() => {
+    const tentar = () => void sincronizar.current();
+    tentar();
+    window.addEventListener("online", tentar);
+    const relogio = window.setInterval(tentar, SINCRONIZAR_A_CADA_MS);
+    return () => {
+      window.removeEventListener("online", tentar);
+      window.clearInterval(relogio);
+    };
+  }, []);
+
+  function guardar(item: Omit<Parameters<typeof enfileirar>[1], "usuario" | "marcada_em">): boolean {
+    if (usuario === null) return false;
+    enfileirar(localStorage, { ...item, usuario, marcada_em: new Date().toISOString() });
+    setPendentes(pendentesDe(localStorage, usuario).length);
+    return true;
+  }
+
+  return { pendentes, ultimoEnvio, limparUltimoEnvio: () => setUltimoEnvio(null), guardar, enviarAgora: () => void sincronizar.current() };
+}
+
+function AvisoFila({ fila }: { fila: ReturnType<typeof useFilaOffline> }) {
+  const { pendentes, ultimoEnvio } = fila;
+  return (
+    <>
+      {pendentes > 0 && (
+        <div role="status" className="flex flex-wrap items-center gap-3 rounded-2xl border border-amarelo-200 bg-amarelo-50 px-4 py-3 text-sm text-amarelo-700">
+          <span className="text-lg" aria-hidden="true">📶</span>
+          <span className="min-w-0 flex-1">
+            <strong>{pendentes} {pendentes === 1 ? "presença guardada" : "presenças guardadas"} neste aparelho</strong>, esperando a internet voltar.
+            O envio é automático; não feche esta aba nem saia do sistema até sumir este aviso.
+            Sem internet também não dá para procurar crianças novas: só marcar quem já está aberto na tela.
+          </span>
+          <button type="button" onClick={fila.enviarAgora} className="rounded-xl border border-amarelo-200 bg-white px-3 py-1.5 font-semibold hover:bg-amarelo-100">
+            Tentar enviar agora
+          </button>
+        </div>
+      )}
+      {ultimoEnvio && (ultimoEnvio.enviadas > 0 || ultimoEnvio.recusadas.length > 0) && (
+        <Aviso tipo={ultimoEnvio.recusadas.length ? "erro" : "ok"} aoFechar={fila.limparUltimoEnvio}>
+          {ultimoEnvio.enviadas > 0 && `Internet de volta: ${ultimoEnvio.enviadas} ${ultimoEnvio.enviadas === 1 ? "presença enviada" : "presenças enviadas"}. `}
+          {ultimoEnvio.recusadas.map((r) => (
+            <span key={`${r.item.crianca}-${r.item.data}-${r.item.turma ?? "todas"}`} className="block">
+              Não deu para salvar {r.item.nome} em {formatarData(r.item.data)}: {r.motivo} Marque de novo.
+            </span>
+          ))}
+        </Aviso>
+      )}
+    </>
+  );
+}
+
 export default function PresencaPorCrianca() {
+  const fila = useFilaOffline();
   const [criancaId, setCriancaId] = useState<number | null>(null);
   const [foto, setFoto] = useState<string | null>(null);
   const [dados, setDados] = useState<PresencasDaCrianca | null>(null);
@@ -328,7 +523,17 @@ export default function PresencaPorCrianca() {
       setAviso(`${resposta.crianca.nome}: ${ROTULO_SITUACAO[situacao].toLowerCase()} ${aula ? onde : `em ${onde}`} (${formatarData(data)}).`);
       campoBusca.current?.focus();
     } catch (e) {
-      setErro(textoDoErro(e));
+      // Sem internet: guarda no aparelho e mostra como marcada; envia quando a conexão voltar.
+      const guardada = e instanceof ErroApi && e.status === 0 && fila.guardar({
+        crianca: criancaId, nome: dados.crianca.nome, data, turma: aula?.turma, situacao, justificativa: justificativa ?? null,
+      });
+      if (guardada) {
+        setDados({ ...dados, aulas: aplicarNaTela(dados.aulas, aula?.turma, situacao, justificativa ?? null) });
+        setAviso(`Sem internet: ${dados.crianca.nome} ficou ${ROTULO_SITUACAO[situacao].toLowerCase()} (${formatarData(data)}) guardado neste aparelho. Envia sozinho quando a conexão voltar.`);
+        campoBusca.current?.focus();
+      } else {
+        setErro(textoDoErro(e));
+      }
     } finally {
       setSalvando(false);
     }
@@ -340,6 +545,7 @@ export default function PresencaPorCrianca() {
 
   return (
     <div className="space-y-4">
+      <AvisoFila fila={fila} />
       <BuscaCrianca aoEscolher={escolherCrianca} campoRef={campoBusca} />
 
       {erro && <Aviso tipo="erro" aoFechar={() => setErro(null)}>{erro}</Aviso>}

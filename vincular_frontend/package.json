@@ -9,9 +9,10 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
-    "test": "node --experimental-strip-types --test src/calendario.test.ts src/erros.test.ts src/criancaForm.test.ts src/menu.test.ts src/atividade.test.ts src/salas.test.ts src/monitores.test.ts src/historico.test.ts src/tema.test.ts src/presencaCrianca.test.ts src/relatorios.test.ts"
+    "test": "node --experimental-strip-types --test src/*.test.ts"
   },
   "dependencies": {
+    "qrcode-generator": "^1.5.2",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

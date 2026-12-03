@@ -18,8 +18,10 @@ export function Aviso({ tipo, children, aoFechar }: { tipo: "erro" | "ok"; child
   );
 }
 
-export function Modal({ titulo, subtitulo, aoFechar, children, rodape }: {
+export function Modal({ titulo, subtitulo, aoFechar, children, rodape, largo = false }: {
   titulo: string;
+  /** Mais largo, para comparar coisas lado a lado. */
+  largo?: boolean;
   subtitulo?: string;
   aoFechar: () => void;
   children: ReactNode;
@@ -44,7 +46,7 @@ export function Modal({ titulo, subtitulo, aoFechar, children, rodape }: {
         role="dialog"
         aria-modal="true"
         aria-label={titulo}
-        className="flex max-h-[95vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl sm:rounded-2xl"
+        className={`flex max-h-[95vh] w-full ${largo ? "max-w-5xl" : "max-w-2xl"} flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl sm:rounded-2xl`}
       >
         <header className="flex items-start justify-between gap-3 border-b border-borda px-5 py-4">
           <div>

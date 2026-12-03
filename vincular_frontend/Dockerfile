@@ -4,6 +4,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+# DDD da cidade, para o WhatsApp da busca ativa funcionar com telefones salvos sem DDD.
+ARG VITE_DDD_PADRAO=""
+ENV VITE_DDD_PADRAO=$VITE_DDD_PADRAO
 RUN npm run build
 
 FROM caddy:2-alpine

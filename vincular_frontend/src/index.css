@@ -66,6 +66,49 @@ html {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Impressão / "Salvar como PDF": só o conteúdo, sem menu, e sem cortar cartões no meio. */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  body {
+    background: white;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  section,
+  article,
+  tr {
+    break-inside: avoid;
+  }
+
+  /* Ficha ou crachás abertos: imprime só eles, inteira (sem a rolagem da janela). */
+  body:has(> .so-imprimir) > :not(.so-imprimir) {
+    display: none !important;
+  }
+  .so-imprimir > div {
+    position: static !important;
+    display: block !important;
+    background: none !important;
+    padding: 0 !important;
+  }
+  .so-imprimir [role="dialog"] {
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+  }
+  .so-imprimir [role="dialog"] > div {
+    overflow: visible !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+  .so-imprimir [aria-label="Fechar"] {
+    display: none !important;
+  }
+}
+
 body {
   background-color: var(--color-fundo);
 }

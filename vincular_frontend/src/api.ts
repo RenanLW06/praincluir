@@ -1,9 +1,9 @@
 import { mensagemDeErro } from "./erros.ts";
 import type {
-  Crianca, DiaTurma, Matricula, Pagina, RegistroAuditoria, ResultadoImportacao, ResultadoMatriculas,
+  Crianca, DiaTurma, GrupoDuplicadas, ResultadoJuncao, Matricula, Pagina, RegistroAuditoria, ResultadoImportacao, ResultadoMatriculas,
   PaginaDiario, PresencasDaCrianca, RegistroCrianca, ResumoOperacao, TipoRegistro, Sala, Sessao, Situacao, Turma, UsuarioResumo, Acesso, DadosAcesso,
 } from "./tipos.ts";
-import type { Relatorio } from "./relatorios.ts";
+import type { BuscaAtiva, Relatorio } from "./relatorios.ts";
 
 // Em desenvolvimento, "/api" é repassado ao Django pelo Vite (veja vite.config.ts).
 // Em produção, defina VITE_API_URL com o endereço completo da API.
@@ -152,7 +152,8 @@ export function carregarFoto(url: string): Promise<string> {
   const caminho = url.replace(/^\/api(?=\/)/, "");
   let pendente = fotosBaixadas.get(caminho);
   if (!pendente) {
-    pendente = enviar(caminho, {}, "image/*").then(async (resposta) => {
+    // Só "image/*" o DRF recusa com 406 (não tem "renderizador" de imagem): aceita qualquer tipo.
+    pendente = enviar(caminho, {}, "image/*, */*;q=0.8").then(async (resposta) => {
       if (!resposta.ok) throw await lerErro(resposta);
       return URL.createObjectURL(await resposta.blob());
     });
@@ -234,6 +235,12 @@ export const api = {
     if (filtro.semTurma) params.set("sem_turma", "1");
     if (filtro.comSalas) params.set("com_salas", "1");
     return contar(`/criancas/?${params.toString()}`);
+  },
+
+  /** Crianças ativas que estão hoje numa sala (com as salas de cada uma), para os crachás. */
+  async criancasDaSala(salaId: number): Promise<Crianca[]> {
+    const pagina = await requisicao<Pagina<Crianca>>(`/criancas/?sala=${salaId}&ativo=true&com_salas=1&ordering=nome&page_size=500`);
+    return pagina.results;
   },
 
   crianca(id: number): Promise<Crianca> {
@@ -374,11 +381,39 @@ export const api = {
     return requisicao<null>(`/diarios/${id}/`, { metodo: "DELETE" });
   },
 
+  async duplicadas(): Promise<GrupoDuplicadas[]> {
+    return (await requisicao<{ count: number; results: GrupoDuplicadas[] }>("/criancas/duplicadas/")).results;
+  },
+
+  juntarCriancas(manter: number, duplicada: number): Promise<ResultadoJuncao> {
+    return requisicao<ResultadoJuncao>(`/criancas/${manter}/juntar/`, { metodo: "POST", corpo: { duplicada } });
+  },
+
+  marcarComoDiferentes(a: number, b: number): Promise<null> {
+    return requisicao<null>(`/criancas/${a}/diferentes/`, { metodo: "POST", corpo: { outra: b } });
+  },
+
   relatorioPresencas(f: { de: string; ate: string; sala: number | null; horario: string; agrupar: string }): Promise<Relatorio> {
     const q = new URLSearchParams({ de: f.de, ate: f.ate, agrupar: f.agrupar });
     if (f.sala) q.set("sala", String(f.sala));
     if (f.horario) q.set("horario", f.horario);
     return requisicao<Relatorio>(`/relatorios/presencas/?${q}`);
+  },
+
+  /** O painel com os mesmos filtros, em Excel (uma aba por visão + a busca ativa). */
+  baixarRelatorioExcel(f: { de: string; ate: string; sala: number | null; horario: string; agrupar: string; minimo: number }): Promise<void> {
+    const q = new URLSearchParams({ de: f.de, ate: f.ate, agrupar: f.agrupar, minimo: String(f.minimo) });
+    if (f.sala) q.set("sala", String(f.sala));
+    if (f.horario) q.set("horario", f.horario);
+    return baixar(`/relatorios/presencas/excel/?${q}`, `relatorio_presencas_${f.de}_${f.ate}.xlsx`);
+  },
+
+  /** Crianças com `minimo` ou mais faltas seguidas sem justificativa (nas aulas mais recentes). */
+  buscaAtiva(f: { sala: number | null; horario: string; minimo: number }): Promise<BuscaAtiva> {
+    const q = new URLSearchParams({ minimo: String(f.minimo) });
+    if (f.sala) q.set("sala", String(f.sala));
+    if (f.horario) q.set("horario", f.horario);
+    return requisicao<BuscaAtiva>(`/relatorios/busca-ativa/?${q}`);
   },
 
   excluirTurma(turmaId: number): Promise<null> {

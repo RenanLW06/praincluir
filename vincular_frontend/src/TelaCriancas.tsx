@@ -3,6 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { api, TAMANHO_PAGINA_CRIANCAS, textoDoErro } from "./api.ts";
 import type { FiltroCriancas } from "./api.ts";
 import { formatarDataBR } from "./criancaForm.ts";
+import JuntarDuplicadas from "./JuntarDuplicadas.tsx";
+import Crachas from "./Crachas.tsx";
+import FichaCrianca from "./FichaCrianca.tsx";
 import FormCrianca, { CAMPO_CSS, Iniciais } from "./FormCrianca.tsx";
 import Icone from "./Icones.tsx";
 import type { NomeIconeExtra } from "./Icones.tsx";
@@ -57,6 +60,8 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
   // mas escreve os registros (ocorridos e evoluções) delas.
   const administrador = perfil === "administrador";
   const [registrosDe, setRegistrosDe] = useState<Crianca | null>(null);
+  const [fichaDe, setFichaDe] = useState<Crianca | null>(null);
+  const [vendoCrachas, setVendoCrachas] = useState(false);
   const [busca, setBusca] = useState("");
   const [buscaAplicada, setBuscaAplicada] = useState("");
   const [ativo, setAtivo] = useState<FiltroCriancas["ativo"]>("true");
@@ -71,6 +76,22 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
   const [recarga, setRecarga] = useState(0);
   const [contagens, setContagens] = useState<Contagens | null>(null);
   const pedido = useRef(0);
+  const [pendencias, setPendencias] = useState<{ semSala: number; duplicadas: number } | null>(null);
+  const [vendoDuplicadas, setVendoDuplicadas] = useState(false);
+
+  // Pendências do cadastro (só administrador): crianças ativas sem sala e possíveis duplicadas.
+  useEffect(() => {
+    if (!administrador) return;
+    let cancelado = false;
+    Promise.all([api.contarCriancas({ ativo: "true", semTurma: true }), api.duplicadas()])
+      .then(([semSala, grupos]) => {
+        if (!cancelado) setPendencias({ semSala, duplicadas: grupos.length });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelado = true;
+    };
+  }, [administrador, recarga]);
 
   // Números dos cartões (respeitam a busca e o "sem turma").
   useEffect(() => {
@@ -178,6 +199,13 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
           </button>
           <button
             type="button"
+            onClick={() => setVendoCrachas(true)}
+            className="inline-flex items-center gap-2 rounded-xl border border-borda bg-white px-4 py-2.5 text-sm font-bold text-stone-700 hover:bg-stone-50"
+          >
+            ▦ Crachás com QR
+          </button>
+          <button
+            type="button"
             onClick={() => {
               setAviso(null);
               setEdicao({ crianca: null });
@@ -216,6 +244,35 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
           aoClicar={() => filtrar(() => setAtivo(""))}
         />
       </div>
+
+      {pendencias && (pendencias.semSala > 0 || pendencias.duplicadas > 0) && (
+        <section className="flex flex-wrap items-center gap-2 rounded-2xl border border-amarelo-200 bg-amarelo-50 px-4 py-3 text-sm">
+          <span className="flex items-center gap-1.5 font-bold text-stone-800">
+            <Icone nome="alerta" className="h-4 w-4 text-amarelo-700" /> Pendências do cadastro:
+          </span>
+          {pendencias.duplicadas > 0 && (
+            <button
+              type="button"
+              onClick={() => setVendoDuplicadas(true)}
+              className="rounded-full border border-amarelo-200 bg-white px-3 py-1 font-semibold text-stone-800 hover:bg-amarelo-100"
+            >
+              {pendencias.duplicadas} possíveis duplicadas →
+            </button>
+          )}
+          {pendencias.semSala > 0 && (
+            <button
+              type="button"
+              onClick={() => filtrar(() => {
+                setSemTurma(true);
+                setAtivo("true");
+              })}
+              className="rounded-full border border-amarelo-200 bg-white px-3 py-1 font-semibold text-stone-800 hover:bg-amarelo-100"
+            >
+              {pendencias.semSala} ativas sem sala →
+            </button>
+          )}
+        </section>
+      )}
 
       <section className="flex flex-col gap-3 rounded-2xl border border-borda bg-white p-4 shadow-sm sm:flex-row sm:items-center">
         <label className="relative block min-w-0 flex-1">
@@ -278,10 +335,9 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
                   type="button"
                   onClick={() => {
                     setAviso(null);
-                    if (administrador) setEdicao({ crianca: c });
-                    else setRegistrosDe(c);
+                    setFichaDe(c);
                   }}
-                  title={administrador ? "Editar cadastro" : "Ver e escrever registros"}
+                  title="Ver a ficha da criança"
                   className="group grid min-w-0 flex-1 grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-3 text-left hover:bg-amarelo-50/70 focus:bg-amarelo-50 focus:outline-none sm:grid-cols-[auto_2fr_2fr_1fr_auto]"
                 >
                   <Iniciais nome={c.nome} foto={c.foto} />
@@ -301,11 +357,9 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
                   <span className="hidden truncate text-sm text-stone-600 sm:block">{c.distrito ?? "—"}</span>
                   <span className="flex items-center gap-3">
                     <Situacao ativo={c.ativo} />
-                    {administrador && (
-                      <span className="hidden items-center gap-1 rounded-lg px-2 py-1 text-sm font-semibold text-marca-600 group-hover:bg-marca-50 sm:inline-flex">
-                        <Icone nome="lapis" className="h-4 w-4" /> Editar
-                      </span>
-                    )}
+                    <span className="hidden items-center gap-1 rounded-lg px-2 py-1 text-sm font-semibold text-marca-600 group-hover:bg-marca-50 sm:inline-flex">
+                      Ficha ›
+                    </span>
                   </span>
                 </button>
                 <button
@@ -351,7 +405,26 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
       {edicao && (
         <FormCrianca crianca={edicao.crianca} aoFechar={() => setEdicao(null)} aoSalvar={aoSalvar} />
       )}
+      {vendoCrachas && <Crachas aoFechar={() => setVendoCrachas(false)} />}
+      {fichaDe && (
+        <FichaCrianca
+          crianca={fichaDe}
+          administrador={administrador}
+          aoFechar={() => setFichaDe(null)}
+          aoEditar={() => {
+            setFichaDe(null);
+            setEdicao({ crianca: fichaDe });
+          }}
+          aoVerRegistros={() => {
+            setFichaDe(null);
+            setRegistrosDe(fichaDe);
+          }}
+        />
+      )}
       {registrosDe && <RegistrosCrianca crianca={registrosDe} aoFechar={() => setRegistrosDe(null)} />}
+      {vendoDuplicadas && (
+        <JuntarDuplicadas aoFechar={() => setVendoDuplicadas(false)} aoMudar={() => setRecarga((n) => n + 1)} />
+      )}
     </div>
   );
 }

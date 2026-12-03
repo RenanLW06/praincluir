@@ -5,10 +5,10 @@ Uma "presença contada" é presente, atrasado ou falta justificada; a taxa de pr
 """
 import datetime as dt
 
-from django.db.models import Count, Q
+from django.db.models import Count, Max, Q
 from django.db.models.functions import ExtractIsoWeekDay, TruncDay, TruncMonth, TruncWeek
 
-from .models import SITUACOES_CONTADAS, Matricula, Presenca, Sala, Situacao
+from .models import SITUACOES_CONTADAS, Crianca, Matricula, Presenca, Sala, Situacao
 
 SITUACOES = [s.value for s in (Situacao.PRESENTE, Situacao.ATRASADO, Situacao.AUSENTE_JUSTIFICADA, Situacao.AUSENTE)]
 AGRUPAMENTOS = {"dia": TruncDay, "semana": TruncWeek, "mes": TruncMonth}
@@ -146,3 +146,68 @@ def relatorio_de_presencas(de, ate, sala_id=None, horario=None, agrupar="dia"):
         "limite_risco": LIMITE_RISCO,
         "salas": list(Sala.objects.filter(ativa=True).order_by("nome").values("id", "nome")),
     }
+
+
+# ------------------------------------------------------------------ busca ativa
+JANELA_BUSCA_ATIVA = 120  # dias olhados para trás
+NOMES_DIAS = {1: "Seg", 2: "Ter", 3: "Qua", 4: "Qui", 5: "Sex", 6: "Sáb", 7: "Dom"}
+
+
+def busca_ativa(minimo=3, sala_id=None, horario=None, hoje=None):
+    """Crianças ativas cujas últimas `minimo` aulas (ou mais) foram faltas sem justificativa,
+    seguidas: é quem a coordenação precisa procurar (ligar para a família).
+
+    Conta a sequência a partir da aula mais recente registrada; qualquer outra situação
+    (presente, atrasado ou falta justificada) interrompe a sequência.
+    """
+    hoje = hoje or dt.date.today()
+    filtro = Q(data__gte=hoje - dt.timedelta(days=JANELA_BUSCA_ATIVA), data__lte=hoje, crianca__ativo=True)
+    if sala_id:
+        filtro &= Q(turma__sala_id=sala_id)
+    if horario:
+        filtro &= Q(turma__horario=horario)
+    registros = (Presenca.objects.filter(filtro)
+                 .order_by("crianca_id", "-data", "-turma__horario")
+                 .values_list("crianca_id", "data", "situacao"))
+    sequencias = {}
+    atual, contando = None, False
+    for crianca_id, data, situacao in registros:
+        if crianca_id != atual:
+            atual, contando = crianca_id, True
+            sequencias[crianca_id] = {"faltas": 0, "desde": None, "ultima_falta": None}
+        if not contando:
+            continue
+        if situacao == Situacao.AUSENTE:
+            s = sequencias[crianca_id]
+            s["faltas"] += 1
+            s["desde"] = data
+            s["ultima_falta"] = s["ultima_falta"] or data
+        else:
+            contando = False
+    alvo = {cid: s for cid, s in sequencias.items() if s["faltas"] >= minimo}
+    if not alvo:
+        return {"minimo": minimo, "janela_dias": JANELA_BUSCA_ATIVA, "total": 0, "criancas": []}
+
+    ultima_presenca = dict(
+        Presenca.objects.filter(crianca_id__in=alvo, situacao__in=SITUACOES_CONTADAS)
+        .values("crianca_id").annotate(ultima=Max("data")).values_list("crianca_id", "ultima"))
+    salas = {}
+    for m in (Matricula.objects.filter(crianca_id__in=alvo, data_fim__isnull=True)
+              .select_related("turma__sala", "turma__letra")
+              .order_by("turma__letra__dia_semana", "turma__horario")):
+        salas.setdefault(m.crianca_id, []).append(
+            f"{NOMES_DIAS.get(m.turma.letra.dia_semana, '?')} · {m.turma.horario} · {m.turma.sala.nome}")
+    criancas = []
+    for c in Crianca.objects.filter(pk__in=alvo).only("nome", "codigo_v", "responsavel", "telefone"):
+        s = alvo[c.pk]
+        presenca = ultima_presenca.get(c.pk)
+        criancas.append({
+            "crianca": c.pk, "nome": c.nome, "codigo_v": c.codigo_v,
+            "responsavel": c.responsavel, "telefone": c.telefone,
+            "faltas_seguidas": s["faltas"], "desde": s["desde"].isoformat(),
+            "ultima_falta": s["ultima_falta"].isoformat(),
+            "ultima_presenca": presenca.isoformat() if presenca else None,
+            "salas": salas.get(c.pk, []),
+        })
+    criancas.sort(key=lambda c: (-c["faltas_seguidas"], c["nome"]))
+    return {"minimo": minimo, "janela_dias": JANELA_BUSCA_ATIVA, "total": len(criancas), "criancas": criancas}

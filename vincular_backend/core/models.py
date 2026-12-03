@@ -99,6 +99,22 @@ class Crianca(models.Model):
         return f"{self.nome} ({self.codigo_v})"
 
 
+class ParNaoDuplicado(models.Model):
+    """Duas crianças de nomes parecidos que o administrador confirmou serem pessoas diferentes
+    (não voltam a aparecer em "possíveis duplicadas")."""
+
+    crianca_a = models.ForeignKey(Crianca, on_delete=models.CASCADE, related_name="+")
+    crianca_b = models.ForeignKey(Crianca, on_delete=models.CASCADE, related_name="+")
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "par_nao_duplicado"
+        constraints = [
+            models.UniqueConstraint(fields=["crianca_a", "crianca_b"], name="uq_par_nao_duplicado"),
+            models.CheckConstraint(condition=Q(crianca_a__lt=F("crianca_b")), name="ck_par_ordenado"),
+        ]
+
+
 class Sala(models.Model):
     nome = models.CharField(max_length=150, unique=True)  # ex.: "Artesania Iara"
     profissional = models.ForeignKey(

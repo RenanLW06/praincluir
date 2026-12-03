@@ -46,7 +46,10 @@ services:
       options: { max-size: "10m", max-file: "5" }
 
   web:
-    build: ../vincular_frontend
+    build:
+      context: ../vincular_frontend
+      args:
+        VITE_DDD_PADRAO: ${DDD_PADRAO:-}
     restart: unless-stopped
     depends_on: [api]
     environment:
