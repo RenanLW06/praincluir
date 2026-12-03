@@ -11,7 +11,7 @@ MENSAGENS_POR_RESTRICAO = {
     "uq_matricula_ativa": "A criança já está matriculada nesta turma.",
     "uq_presenca": "A presença desta criança nesta turma e data já foi registrada.",
     "uq_realocacao_dia": "Esta criança já foi realocada desta turma nesta data.",
-    "uq_turma": "Já existe uma turma com esta sala, letra, horário, tempo e ano.",
+    "uq_turma": "Já existe uma turma com esta sala, dia, horário (D1/D2) e ano.",
 }
 
 

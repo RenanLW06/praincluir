@@ -1,11 +1,10 @@
 """Importação das planilhas dos dias: crianças nas salas e turmas certas.
 
 Regras combinadas com a coordenação:
-- cada aba é uma sala e cada bloco (D1/D2) é o horário; a sala ocupa o bloco todo, então a
-  criança entra nas turmas do 1º e do 2º tempo. Com duas salas no mesmo bloco, uma fica no
-  1º tempo e a outra no 2º;
+- cada aba é uma sala e cada bloco é um tempo: D1 (13:30–15:30) é o 1º e D2 (15:30–17:30) o 2º.
+  Cada linha vira uma matrícula na turma sala + dia + D1/D2;
 - as planilhas são gravadas como estão: sem limite de vagas e sem as regras de mesmo dia /
-  mesmo horário (os casos fora da regra aparecem como avisos);
+  uma atividade por tempo (os casos fora da regra aparecem como avisos);
 - abas "Sem grupo" e abas sem crianças são ignoradas;
 - a criança é achada pelo Código V; sem ele, pelo nome. Quem não está no cadastro é cadastrado.
 """
@@ -143,7 +142,7 @@ def planejar(planilhas, ano):
 
     # Turmas e matrículas.
     turmas = {
-        (t.sala_id, t.letra_id, t.horario, t.tempo): t
+        (t.sala_id, t.letra_id, t.horario): t
         for t in Turma.objects.filter(ano=ano)
     }
     ids_existentes = {c.existente.pk for c in criancas.values() if c.existente is not None}
@@ -154,7 +153,7 @@ def planejar(planilhas, ano):
         if crianca_id in ids_existentes:
             ativas[crianca_id].add(turma_id)
 
-    plano = []  # (crianca, grupo, letra, horario, tempo)
+    plano = []  # (crianca, grupo, letra, horario)
     ja_existiam = 0
     for crianca in criancas.values():
         if not crianca.blocos:
@@ -163,27 +162,18 @@ def planejar(planilhas, ano):
         if len(dias) > 1:
             avisos.append({"onde": crianca.onde or "", "crianca": crianca.nome, "mensagem": (
                 "Está em mais de um dia da semana: " + ", ".join(NOME_DO_DIA[d] for d in dias) + ".")})
-        for letra in dias:
-            horarios = [h for l, h in crianca.blocos if l == letra]
-            if len(horarios) > 1:
-                avisos.append({"onde": crianca.onde or "", "crianca": crianca.nome, "mensagem": (
-                    f"Está em D1 e em D2 na {NOME_DO_DIA[letra].lower()}.")})
         for (letra, horario), salas in crianca.blocos.items():
-            if len(salas) == 1:
-                distribuicao = [(salas[0], 1), (salas[0], 2)]
-            else:
-                distribuicao = [(sala, 1 + i % 2) for i, sala in enumerate(salas)]
-                nomes = ", ".join(s["nome"] for s in salas)
-                extra = " (mais de duas: algumas dividem o mesmo tempo)" if len(salas) > 2 else ""
+            if len(salas) > 1:
+                tempo = "1º" if horario == "D1" else "2º"
                 avisos.append({"onde": crianca.onde or "", "crianca": crianca.nome, "mensagem": (
-                    f"{len(salas)} salas no mesmo horário ({NOME_DO_DIA[letra]}, {horario}): {nomes}. "
-                    f"Uma em cada tempo{extra}.")})
-            for grupo, tempo in distribuicao:
-                turma = turmas.get((grupo["sala_id"], letra, horario, tempo)) if grupo["sala_id"] else None
+                    f"{len(salas)} salas no mesmo tempo ({NOME_DO_DIA[letra]}, {horario} = {tempo} tempo): "
+                    + ", ".join(g["nome"] for g in salas) + ".")})
+            for grupo in salas:
+                turma = turmas.get((grupo["sala_id"], letra, horario)) if grupo["sala_id"] else None
                 if crianca.existente is not None and turma is not None and turma.pk in ativas[crianca.existente.pk]:
                     ja_existiam += 1
                     continue
-                plano.append((crianca, grupo, letra, horario, tempo))
+                plano.append((crianca, grupo, letra, horario))
 
     return {
         "grupos": grupos, "criancas": criancas, "plano": plano, "turmas": turmas,
@@ -209,8 +199,8 @@ def resumir(plano_completo, planilhas):
     for crianca, grupo, *_ in plano:
         por_sala[id(grupo)].add(id(crianca))
     turmas_novas = {
-        (id(g), l, h, t) for _, g, l, h, t in plano
-        if g["sala_id"] is None or (g["sala_id"], l, h, t) not in turmas
+        (id(g), l, h) for _, g, l, h in plano
+        if g["sala_id"] is None or (g["sala_id"], l, h) not in turmas
     }
     novas = list({id(c): c for c, *_ in plano if c.existente is None}.values())
     return {
@@ -258,14 +248,14 @@ def gravar(plano_completo, ano, inicio):
     turmas = plano_completo["turmas"]
     ocupadas = plano_completo["ocupadas"]
     entrando = defaultdict(int)
-    for _, g, letra, horario, tempo in plano:
-        entrando[(g["sala_id"], letra, horario, tempo)] += 1
+    for _, g, letra, horario in plano:
+        entrando[(g["sala_id"], letra, horario)] += 1
     for chave, quantidade in entrando.items():
         turma = turmas.get(chave)
         if turma is None:
-            sala_id, letra, horario, tempo = chave
+            sala_id, letra, horario = chave
             turma = Turma.objects.create(
-                sala_id=sala_id, letra_id=letra, horario=horario, tempo=tempo, ano=ano,
+                sala_id=sala_id, letra_id=letra, horario=horario, ano=ano,
                 capacidade=max(CAPACIDADE_PADRAO, quantidade))
             turmas[chave] = turma
         else:
@@ -275,8 +265,8 @@ def gravar(plano_completo, ano, inicio):
                 turma.save(update_fields=["capacidade"])
 
     Matricula.objects.bulk_create([
-        Matricula(crianca=c.existente, turma=turmas[(g["sala_id"], letra, horario, tempo)], data_inicio=inicio)
-        for c, g, letra, horario, tempo in plano
+        Matricula(crianca=c.existente, turma=turmas[(g["sala_id"], letra, horario)], data_inicio=inicio)
+        for c, g, letra, horario in plano
     ], batch_size=500)
     with connection.cursor() as cursor:  # as regras voltam a valer no resto da transação
         cursor.execute("SELECT set_config('app.importando_matriculas', 'off', true)")

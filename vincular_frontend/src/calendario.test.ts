@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  dataValida, diaDaSemanaISO, formatarData, horarioDaTurma, nomeDoDia, somarDias, turmasDoDia,
+  dataValida, diaDaSemanaISO, formatarData, horarioDaTurma, nomeDoDia, rotuloTurma, somarDias, turmasDoDia,
 } from "./calendario.ts";
 import type { DiaTurma, Turma } from "./tipos.ts";
 
@@ -14,8 +14,8 @@ const DIAS: DiaTurma[] = [
   { letra: "E", dia_semana: 5 },
 ];
 
-function turma(id: number, sala: string, letra: string, horario: "D1" | "D2", tempo: 1 | 2): Turma {
-  return { id, sala: id, sala_nome: sala, letra, horario, tempo, capacidade: 6, ano: 2026 };
+function turma(id: number, sala: string, letra: string, horario: "D1" | "D2"): Turma {
+  return { id, sala: id, sala_nome: sala, letra, horario, capacidade: 6, ano: 2026 };
 }
 
 test("dia da semana: 07/12/2026 é segunda e 06/12/2026 é domingo", () => {
@@ -36,19 +36,18 @@ test("formatar e validar datas", () => {
   assert.equal(dataValida("2026-12-07"), true);
 });
 
-test("horários dos tempos de D1 e D2", () => {
-  assert.equal(horarioDaTurma({ horario: "D1", tempo: 1 }), "13:30–14:30");
-  assert.equal(horarioDaTurma({ horario: "D1", tempo: 2 }), "14:30–15:30");
-  assert.equal(horarioDaTurma({ horario: "D2", tempo: 1 }), "15:30–16:30");
-  assert.equal(horarioDaTurma({ horario: "D2", tempo: 2 }), "16:30–17:30");
+test("D1 é o 1º tempo e D2 o 2º", () => {
+  assert.equal(horarioDaTurma({ horario: "D1" }), "13:30–15:30");
+  assert.equal(horarioDaTurma({ horario: "D2" }), "15:30–17:30");
+  assert.equal(rotuloTurma(turma(1, "Judô", "A", "D2")), "D2 · 2º tempo (15:30–17:30) · Judô");
 });
 
-test("turmas do dia: só as da letra daquele dia, em ordem de horário e tempo", () => {
+test("turmas do dia: só as da letra daquele dia, em ordem de horário e sala", () => {
   const turmas = [
-    turma(1, "Sala Z", "A", "D2", 1),
-    turma(2, "Sala Y", "A", "D1", 2),
-    turma(3, "Sala X", "A", "D1", 1),
-    turma(4, "Sala X", "B", "D1", 1),
+    turma(1, "Sala Z", "A", "D2"),
+    turma(2, "Sala Y", "A", "D1"),
+    turma(3, "Sala X", "A", "D1"),
+    turma(4, "Sala X", "B", "D1"),
   ];
   const segunda = turmasDoDia(turmas, DIAS, "2026-12-07");
   assert.deepEqual(segunda.map((t) => t.id), [3, 2, 1]);

@@ -62,12 +62,12 @@ As cores ficam em `src/index.css` (bloco `@theme`): `marca-*` (vermelho), `fundo
 - À esquerda, as salas (nome, monitor, nº de turmas e vagas ocupadas). **+ Nova sala** cria; **Editar sala** troca nome,
   monitor ou desativa. O monitor da sala é quem vê as turmas dela e faz a chamada.
 - À direita, a **grade da semana** da sala no ano escolhido: linhas de segunda (turma A) a sexta (turma E) e colunas
-  D1/D2 em 1º e 2º tempo. **+ Criar** abre uma turma (capacidade 6) naquele dia e horário.
+  D1 (1º tempo, 13:30–15:30) e D2 (2º tempo, 15:30–17:30). **+ Criar** abre uma turma (capacidade 6) naquele dia e horário.
 - As cores mostram a ocupação: cinza (vazia), amarelo (com vagas), laranja (última vaga), vermelho (lotada).
 - Clicar numa turma abre o painel: crianças matriculadas, **Matricular** (busca por nome ou Código V), **Encerrar**
   (a matrícula termina hoje; o histórico fica) ou **Desfazer** (matrícula feita hoje por engano), capacidade e,
   se estiver vazia, excluir a turma.
-- As regras de matrícula (lotação, mesmo dia, mesmo horário D1/D2, uma atividade por tempo) são do banco:
+- As regras de matrícula (lotação, mesmo dia, uma atividade em D1 e uma em D2) são do banco:
   quando algo não encaixa, a mensagem aparece no painel.
 
 ## Monitores
@@ -113,9 +113,8 @@ com o ano das turmas e a data a partir da qual as matrículas valem.
    as salas (novas e quais nomes de aba foram juntados), as crianças que serão cadastradas e os avisos.
 2. **Confirmar matrículas** cria as salas, as crianças, as turmas e as matrículas.
 
-A sala ocupa o bloco (D1 ou D2) todo: a criança entra no 1º e no 2º tempo; com duas salas no mesmo horário,
-uma fica em cada tempo. Não há limite de vagas nessa importação, e o que foge das regras (mais de um dia,
-D1 e D2 no mesmo dia, várias salas no mesmo horário) entra como está e aparece nos avisos.
+O bloco D1 é o 1º tempo e o D2 o 2º: cada sala + dia + D vira uma turma. Não há limite de vagas nessa
+importação, e o que foge das regras (mais de um dia, duas salas no mesmo D) entra como está e aparece nos avisos.
 
 ## Como a tela de chamada funciona
 

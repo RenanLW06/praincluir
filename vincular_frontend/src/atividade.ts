@@ -102,7 +102,7 @@ export function descreverAtividade(reg: RegistroAuditoria, nomes: NomesConhecido
       break;
     case "turma":
       titulo = inclusao ? "Turma criada" : exclusao ? "Turma removida" : "Turma atualizada";
-      detalhe = `Turma ${texto(base["letra"])} · ${texto(base["horario"])} · ${texto(base["tempo"])}º tempo`;
+      detalhe = `Turma ${texto(base["letra"])} · ${texto(base["horario"])}`;
       break;
   }
 

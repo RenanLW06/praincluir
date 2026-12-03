@@ -21,8 +21,7 @@ export interface Turma {
   sala: number;
   sala_nome: string;
   letra: string;
-  horario: "D1" | "D2";
-  tempo: 1 | 2;
+  horario: "D1" | "D2"; // D1 = 1º tempo (13:30–15:30), D2 = 2º tempo (15:30–17:30)
   capacidade: number;
   ano: number;
   ocupadas?: number;

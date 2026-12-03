@@ -86,12 +86,12 @@ cada), o `ano` das turmas e a data de `inicio` das matrículas (padrão: hoje). 
   as colunas de frequência são ignorados;
 - abas "Sem grupo", sem blocos D1/D2 (frequência, não rematriculados) ou sem crianças são ignoradas.
 
-A sala ocupa o bloco todo: a criança entra nas turmas do 1º e do 2º tempo. Com duas salas no mesmo
-bloco, uma fica no 1º tempo e a outra no 2º. A criança é achada pelo Código V ou, sem ele, pelo nome
+D1 é o 1º tempo (13:30–15:30) e D2 o 2º (15:30–17:30): cada sala + dia + D vira uma turma, e a criança
+recebe uma matrícula por bloco em que aparece. A criança é achada pelo Código V ou, sem ele, pelo nome
 (desempate pela data de nascimento); quem não está no cadastro é cadastrado com os dados da planilha.
 
 As matrículas entram **como estão na planilha**: sem limite de vagas (a capacidade da turma passa a ser
-o número de crianças, no mínimo 6) e sem as regras de mesmo dia/horário/tempo. Para isso o gatilho
+o número de crianças, no mínimo 6) e sem as regras de mesmo dia e de uma atividade por D. Para isso o gatilho
 `fn_validar_matricula` não valida enquanto `app.importando_matriculas = 'on'`, ligado só durante a
 gravação. O que foge das regras volta em `avisos`; ficam de fora (`ignoradas`) só crianças desligadas e
 nomes sem Código V que batem com mais de uma criança. Reimportar as mesmas planilhas não duplica nada.
@@ -118,10 +118,15 @@ não deve ser desligado.
   (tabela `dia_turma`, preenchida por `python manage.py carregar_dias_turma`).
 - Chamada, presença e realocação só aceitam datas que caem no dia da turma
   (na realocação, o dia da turma de **destino**).
-- Cada criança faz **duas atividades em um dia**, ambas no **mesmo horário** (D1 ou D2), uma em cada tempo.
+- D1 e D2 são os dois tempos do dia: **D1 = 1º tempo (13:30–15:30)**, **D2 = 2º tempo (15:30–17:30)**.
+  Uma turma é sala + dia (letra) + D1/D2 + ano.
+- Cada criança faz até **duas atividades em um dia**: uma em D1 e outra em D2. Duas salas no mesmo D é recusado.
   A matrícula normal recusa outro dia da semana; a criança só aparece em outro dia por realocação.
 
 ## Observações
+
+- A migração `0003_turma_sem_tempo` tira o antigo campo `tempo` da turma: as turmas "1º tempo" e "2º tempo"
+  de cada sala + dia + D viram uma só, levando matrículas, presenças e realocações (sem duplicar).
 
 - A foto é enviada por `multipart/form-data` (campo `foto`) e salva em `media/`.
 - A tabela `auditoria` bloqueia `UPDATE`, `DELETE` e `TRUNCATE`; por isso `manage.py flush` não funciona nela.

@@ -71,7 +71,9 @@ CREATE TRIGGER trg_crianca_gerar_codigo_v
     FOR EACH ROW EXECUTE FUNCTION fn_gerar_codigo_v();
 
 -- ---------------------------------------------------------------------
--- Matrícula: capacidade, D1/D2 e conflito de horário.
+-- Matrícula: capacidade, mesmo dia e uma atividade por tempo.
+-- D1 (13:30–15:30) é o 1º tempo e D2 (15:30–17:30) o 2º: a criança faz até duas
+-- atividades por dia, uma em cada tempo, sempre no mesmo dia da semana.
 -- Realocação NÃO passa por aqui (pode exceder a capacidade).
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION fn_validar_matricula() RETURNS trigger AS $$
@@ -80,7 +82,7 @@ DECLARE
     qtd INT;
 BEGIN
     -- A importação das planilhas dos dias grava as matrículas como estão (sem limite
-    -- de vagas nem regras de dia/horário/tempo). Vale só dentro daquela transação.
+    -- de vagas nem regras de dia/tempo). Vale só dentro daquela transação.
     IF current_setting('app.importando_matriculas', true) = 'on' THEN
         RETURN NEW;
     END IF;
@@ -104,17 +106,6 @@ BEGIN
         WHERE m.crianca_id = NEW.crianca_id
           AND m.data_fim IS NULL
           AND m.id IS DISTINCT FROM NEW.id
-          AND x.horario <> t.horario
-    ) THEN
-        RAISE EXCEPTION 'A criança já tem atividades em outro horário (D1/D2); todas devem ficar no mesmo.';
-    END IF;
-
-    IF EXISTS (
-        SELECT 1
-        FROM matricula m JOIN turma x ON x.id = m.turma_id
-        WHERE m.crianca_id = NEW.crianca_id
-          AND m.data_fim IS NULL
-          AND m.id IS DISTINCT FROM NEW.id
           AND x.letra <> t.letra
     ) THEN
         RAISE EXCEPTION 'A criança já está matriculada em outro dia da semana; as duas atividades devem ser no mesmo dia (outros dias só por realocação).';
@@ -128,9 +119,8 @@ BEGIN
           AND m.id IS DISTINCT FROM NEW.id
           AND x.letra = t.letra
           AND x.horario = t.horario
-          AND x.tempo = t.tempo
     ) THEN
-        RAISE EXCEPTION 'A criança já tem uma atividade neste tempo; são duas atividades por dia, uma em cada tempo do mesmo horário.';
+        RAISE EXCEPTION 'A criança já tem uma atividade neste tempo (%); são até duas atividades por dia, uma em D1 e outra em D2.', t.horario;
     END IF;
 
     RETURN NEW;

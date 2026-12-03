@@ -144,7 +144,7 @@ function PainelTurma({ turma, dia, aoFechar, aoMudar }: {
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const hoje = hojeISO();
-  const coluna = COLUNAS_GRADE.find((c) => c.horario === turma.horario && c.tempo === turma.tempo);
+  const coluna = COLUNAS_GRADE.find((c) => c.horario === turma.horario);
 
   const carregar = useCallback(async () => {
     try {
@@ -246,7 +246,7 @@ function PainelTurma({ turma, dia, aoFechar, aoMudar }: {
   return (
     <Modal
       titulo={`${turma.sala_nome} · ${dia}`}
-      subtitulo={`${coluna?.rotulo ?? `${turma.horario} · ${turma.tempo}º tempo`} (${coluna?.horas ?? ""}) · turma ${turma.letra} · ${turma.ano}`}
+      subtitulo={`${coluna?.rotulo ?? turma.horario} (${coluna?.horas ?? ""}) · turma ${turma.letra} · ${turma.ano}`}
       aoFechar={aoFechar}
     >
       <div className={`rounded-2xl border p-4 ${COR_OCUPACAO[nivel].fundo}`}>
@@ -373,8 +373,8 @@ function PainelTurma({ turma, dia, aoFechar, aoMudar }: {
           </ul>
         )}
         <p className="mt-2 text-xs text-stone-500">
-          Regras: até {turma.capacidade} por turma; cada criança faz as atividades num só dia e num só horário (D1 ou D2),
-          uma em cada tempo. O sistema avisa se algo não encaixar.
+          Regras: até {turma.capacidade} por turma; cada criança faz as atividades num só dia, no máximo uma
+          em D1 (1º tempo) e uma em D2 (2º tempo). O sistema avisa se algo não encaixar.
         </p>
       </section>
 
@@ -437,13 +437,13 @@ export default function TelaSalas() {
   const turma = turmas.find((t) => t.id === turmaAberta) ?? null;
   const diaDaTurma = turma ? (linhas.find((l) => l.letra === turma.letra)?.dia ?? turma.letra) : "";
 
-  async function criarTurma(letra: string, horario: "D1" | "D2", tempo: 1 | 2) {
+  async function criarTurma(letra: string, horario: "D1" | "D2") {
     if (!sala) return;
-    const chave = chaveCelula(letra, horario, tempo);
+    const chave = chaveCelula(letra, horario);
     setCriando(chave);
     setErro(null);
     try {
-      const nova = await api.criarTurma({ sala: sala.id, letra, horario, tempo, ano, capacidade: CAPACIDADE_PADRAO });
+      const nova = await api.criarTurma({ sala: sala.id, letra, horario, ano, capacidade: CAPACIDADE_PADRAO });
       await carregarTurmas();
       setTurmaAberta(nova.id); // já abre para matricular
     } catch (e) {
@@ -567,7 +567,7 @@ export default function TelaSalas() {
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] border-separate border-spacing-1.5 text-sm">
+                <table className="w-full min-w-[420px] border-separate border-spacing-1.5 text-sm">
                   <thead>
                     <tr>
                       <th className="w-24" />
@@ -587,7 +587,7 @@ export default function TelaSalas() {
                           <span className="block text-xs font-normal text-stone-500">turma {l.letra}</span>
                         </th>
                         {COLUNAS_GRADE.map((c) => {
-                          const chave = chaveCelula(l.letra, c.horario, c.tempo);
+                          const chave = chaveCelula(l.letra, c.horario);
                           const t = grade.get(chave);
                           if (!t) {
                             return (
@@ -595,7 +595,7 @@ export default function TelaSalas() {
                                 <button
                                   type="button"
                                   disabled={criando !== null}
-                                  onClick={() => void criarTurma(l.letra, c.horario, c.tempo)}
+                                  onClick={() => void criarTurma(l.letra, c.horario)}
                                   className="flex h-16 w-full items-center justify-center rounded-xl border-2 border-dashed border-stone-200 text-stone-400 transition hover:border-laranja hover:bg-laranja-50 hover:text-laranja-700"
                                   aria-label={`Criar turma: ${l.dia}, ${c.rotulo}`}
                                 >

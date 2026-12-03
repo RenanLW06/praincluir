@@ -11,8 +11,8 @@ const MAXIMO_ARQUIVOS = 10;
 
 const REGRAS = [
   "Uma planilha por dia da semana. Pode enviar as 5 de uma vez.",
-  "Cada aba é uma sala, e os blocos D1 e D2 são os horários.",
-  "A sala ocupa o bloco todo: a criança entra no 1º e no 2º tempo. Com duas salas no mesmo horário, uma fica em cada tempo.",
+  "Cada aba é uma sala; o bloco D1 é o 1º tempo (13:30–15:30) e o D2 é o 2º tempo (15:30–17:30).",
+  "Cada sala + dia + D vira uma turma. A criança pode ter uma atividade em D1 e outra em D2 no mesmo dia.",
   "Abas “Sem grupo”, de frequência e sem crianças são ignoradas.",
   "Quem não está no cadastro é cadastrado (sem Código V, o sistema gera).",
   "Sem limite de vagas: entra como está na planilha. O que foge das regras aparece nos avisos.",
@@ -414,7 +414,6 @@ export default function ImportacaoMatriculas() {
           <div className="sticky bottom-3 flex flex-col gap-2 rounded-2xl border border-borda bg-white/95 px-4 py-3 shadow-md backdrop-blur sm:flex-row sm:items-center sm:justify-end">
             <p className="text-sm text-stone-500 sm:mr-auto">
               Turmas de {previa.ano}, a partir de {formatarDataBR(previa.inicio)} · {previa.matriculas_novas} matrícula(s)
-              por tempo
             </p>
             <button
               type="button"

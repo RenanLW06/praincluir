@@ -146,7 +146,7 @@ class DiaTurmaViewSet(BaseViewSet):
 class TurmaViewSet(BaseViewSet):
     serializer_class = TurmaSerializer
     permission_classes = [AdminEscreveDemaisLeem]
-    filterset_fields = ["sala", "letra", "horario", "tempo", "ano"]
+    filterset_fields = ["sala", "letra", "horario", "ano"]
 
     def get_queryset(self):
         return (
@@ -566,10 +566,10 @@ class ExportacaoPresencasView(ContextoAuditoriaMixin, APIView):
             valor = request.query_params.get(parametro)
             if valor:
                 consulta = consulta.filter(**{campo: valor})
-        cabecalhos = ["data", "sala", "turma", "horario", "tempo", "codigo_v", "nome",
+        cabecalhos = ["data", "sala", "turma", "horario", "codigo_v", "nome",
                       "situacao", "justificativa", "registrado_por"]
         linhas = [
-            [p.data, p.turma.sala.nome, p.turma.letra_id, p.turma.horario, p.turma.tempo,
+            [p.data, p.turma.sala.nome, p.turma.letra_id, p.turma.horario,
              p.crianca.codigo_v, p.crianca.nome, p.get_situacao_display(),
              p.justificativa or "", p.registrado_por.nome]
             for p in consulta

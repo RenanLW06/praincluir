@@ -10,13 +10,13 @@ export const NOMES_DIAS: Record<number, string> = {
   7: "domingo",
 };
 
-// D1 e D2 não são dias da semana: são horários, cada um com dois tempos de 1h.
+// D1 e D2 não são dias da semana: são os dois tempos do dia.
 const HORARIOS: Record<string, string> = {
-  "D1-1": "13:30–14:30",
-  "D1-2": "14:30–15:30",
-  "D2-1": "15:30–16:30",
-  "D2-2": "16:30–17:30",
+  D1: "13:30–15:30",
+  D2: "15:30–17:30",
 };
+
+const TEMPOS: Record<string, string> = { D1: "1º tempo", D2: "2º tempo" };
 
 const FORMATO = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -67,18 +67,17 @@ export function formatarData(dataISO: string): string {
   return `${dois(d)}/${dois(m)}/${a}`;
 }
 
-export function horarioDaTurma(turma: Pick<Turma, "horario" | "tempo">): string {
-  return HORARIOS[`${turma.horario}-${turma.tempo}`] ?? "";
+export function horarioDaTurma(turma: Pick<Turma, "horario">): string {
+  return HORARIOS[turma.horario] ?? "";
 }
 
 export function rotuloTurma(turma: Turma): string {
-  return `${turma.horario} · ${turma.tempo}º tempo (${horarioDaTurma(turma)}) · ${turma.sala_nome}`;
+  return `${turma.horario} · ${TEMPOS[turma.horario] ?? ""} (${horarioDaTurma(turma)}) · ${turma.sala_nome}`;
 }
 
 function comparar(a: Turma, b: Turma): number {
   return (
     a.horario.localeCompare(b.horario) ||
-    a.tempo - b.tempo ||
     a.sala_nome.localeCompare(b.sala_nome, "pt-BR")
   );
 }

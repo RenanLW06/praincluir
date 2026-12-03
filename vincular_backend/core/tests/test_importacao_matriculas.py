@@ -111,11 +111,12 @@ class ImportacaoMatriculasTests(BaseApi):
         self.assertEqual([s["nome"] for s in previa["salas"]], ["Artesania Iara", "Judô"])
         self.assertEqual(previa["salas_novas"], 2)
         self.assertEqual(sorted(c["nome"] for c in previa["criancas_novas"]), ["NOVA COM CODIGO", "NOVA SEM CODIGO"])
-        # Ana: bloco todo na segunda (2 tempos) + quarta (2 tempos); a nova com código: uma sala em cada tempo.
-        self.assertEqual(previa["matriculas_novas"], 2 + 2 + 2 + 2)
+        # Uma matrícula por linha: Ana (segunda D1 + quarta D2), a nova com código (2 salas em D1)
+        # e a nova sem código.
+        self.assertEqual(previa["matriculas_novas"], 5)
         mensagens = " ".join(a["mensagem"] for a in previa["avisos"])
         self.assertIn("mais de um dia", mensagens)
-        self.assertIn("2 salas no mesmo horário", mensagens)
+        self.assertIn("2 salas no mesmo tempo (Segunda-feira, D1 = 1º tempo)", mensagens)
 
         gravada = self.enviar(arquivos, confirmar=True).json()
         self.assertTrue(gravada["aplicado"])
@@ -124,28 +125,37 @@ class ImportacaoMatriculasTests(BaseApi):
         self.assertIn(sem_codigo.codigo_v, [c["codigo_v"] for c in gravada["criancas_novas"]])
         iara = Sala.objects.get(nome="Artesania Iara")
         turmas_ana = set(Matricula.objects.filter(crianca=ana).values_list(
-            "turma__letra", "turma__horario", "turma__tempo", "turma__sala"))
-        self.assertEqual(turmas_ana, {("A", "D1", 1, iara.pk), ("A", "D1", 2, iara.pk),
-                                      ("C", "D2", 1, iara.pk), ("C", "D2", 2, iara.pk)})
+            "turma__letra", "turma__horario", "turma__sala"))
+        self.assertEqual(turmas_ana, {("A", "D1", iara.pk), ("C", "D2", iara.pk)})
         nova = Crianca.objects.get(codigo_v="V7001")
-        tempos = dict(Matricula.objects.filter(crianca=nova).values_list("turma__sala__nome", "turma__tempo"))
-        self.assertEqual(tempos, {"Artesania Iara": 1, "Judô": 2})
-        self.assertEqual(Matricula.objects.filter(data_inicio=dt.date(2026, 12, 1)).count(), 8)
+        salas = set(Matricula.objects.filter(crianca=nova).values_list("turma__sala__nome", "turma__horario"))
+        self.assertEqual(salas, {("Artesania Iara", "D1"), ("Judô", "D1")})
+        self.assertEqual(Matricula.objects.filter(data_inicio=dt.date(2026, 12, 1)).count(), 5)
+        self.assertEqual(Turma.objects.filter(sala__nome__in=["Artesania Iara", "Judô"]).count(), 3)
 
         # Reimportar não duplica nada.
         de_novo = self.enviar(arquivos).json()
-        self.assertEqual((de_novo["matriculas_novas"], de_novo["ja_existiam"], de_novo["criancas_novas"]), (0, 8, []))
+        self.assertEqual((de_novo["matriculas_novas"], de_novo["ja_existiam"], de_novo["criancas_novas"]), (0, 5, []))
+
+    def test_d1_e_d2_no_mesmo_dia_e_normal(self):
+        conteudo = planilha_do_dia({
+            "JUDÔ": ("JUDÔ (A)", {"D1": [("V7001", "DUAS ATIVIDADES")]}),
+            "TEATRO": ("TEATRO (A)", {"D2": [("V7001", "DUAS ATIVIDADES")]}),
+        })
+        corpo = self.enviar({"a.xlsx": conteudo}, confirmar=True).json()
+        self.assertEqual(corpo["avisos"], [])
+        self.assertEqual(corpo["matriculas_novas"], 2)
 
     def test_sem_limite_de_vagas(self):
         linhas = [(None, f"CRIANCA {i}") for i in range(9)]
         self.enviar({"a.xlsx": planilha_do_dia({"JUDÔ": ("JUDÔ (A)", {"D1": linhas})})}, confirmar=True)
-        turma = Turma.objects.get(sala__nome="Judô", tempo=1)
+        turma = Turma.objects.get(sala__nome="Judô", horario="D1")
         self.assertEqual(turma.matriculas.count(), 9)
         self.assertEqual(turma.capacidade, 9)
 
     def test_regras_continuam_valendo_fora_da_importacao(self):
         self.enviar({"a.xlsx": planilha_do_dia({"JUDÔ": ("JUDÔ (A)", {"D1": [(None, "UMA")]})})}, confirmar=True)
-        turma = Turma.objects.get(sala__nome="Judô", tempo=1)
+        turma = Turma.objects.get(sala__nome="Judô", horario="D1")
         outra = self.crianca(2)
         turma.capacidade = 1
         turma.save()

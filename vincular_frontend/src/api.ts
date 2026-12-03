@@ -305,7 +305,7 @@ export const api = {
     return pagina.results;
   },
 
-  criarTurma(dados: Pick<Turma, "sala" | "letra" | "horario" | "tempo" | "ano" | "capacidade">): Promise<Turma> {
+  criarTurma(dados: Pick<Turma, "sala" | "letra" | "horario" | "ano" | "capacidade">): Promise<Turma> {
     return requisicao<Turma>("/turmas/", { metodo: "POST", corpo: dados });
   },
 
