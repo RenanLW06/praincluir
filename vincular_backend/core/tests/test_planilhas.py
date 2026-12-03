@@ -94,7 +94,23 @@ class PlanilhaTests(unittest.TestCase):
                          ("MARIA SILVA", "2024006104", "V4076", "996172051"))
         self.assertEqual(maria["data_nascimento"], dt.date(2022, 11, 10))
         self.assertEqual(joao["telefone"], "987339502/ 987384965")
+        self.assertEqual((maria["distrito"], joao["distrito"]), ("D1", "D2"))
         self.assertEqual(erros, [{"linha": "D2 · 3", "erro": "campo obrigatório vazio: responsavel"}])
+
+    def test_distrito_da_aba_so_quando_nao_ha_coluna_distrito(self):
+        wb = Workbook()
+        wb.active.title = "d 3"
+        wb.active.append(["NOME", "DATA NASC.", "RESPONSÁVEL", "TELEFONE", "DISTRITO"])
+        wb.active.append(["ANA", "01/01/2018", "RITA", "988", "Centro"])
+        wb.active.append(["BIA", "01/01/2018", "RITA", "988", None])
+        outra = wb.create_sheet("Planilha2")
+        outra.append(["NOME", "DATA NASC.", "RESPONSÁVEL", "TELEFONE"])
+        outra.append(["CAIO", "01/01/2018", "RITA", "988"])
+        saida = io.BytesIO()
+        wb.save(saida)
+        saida.seek(0)
+        registros, _ = planilhas.validar_linhas(planilhas.ler_linhas(saida))
+        self.assertEqual([r["distrito"] for r in registros], ["Centro", None, None])
 
     def test_aba_sem_coluna_obrigatoria_e_identificada(self):
         wb = Workbook()

@@ -251,7 +251,8 @@ export default function TelaImportacao() {
             </h2>
             <p className="mt-3 text-sm text-stone-600">
               Use o formato da lista oficial: cabeçalho com as colunas abaixo, em qualquer ordem. Colunas como Nº,
-              TURMA, IDADE e as de presença por mês são ignoradas, e todas as abas (D1, D2...) são lidas.
+              TURMA, IDADE e as de presença por mês são ignoradas. Todas as abas são lidas, e o nome da aba
+              (D1, D2...) vira o <strong>distrito</strong> da criança.
               Com <strong>Código V</strong> que já existe, a criança é <strong>atualizada</strong>; sem Código V, ela
               é <strong>cadastrada</strong> e o sistema gera o código. Células vazias não apagam dados.
             </p>

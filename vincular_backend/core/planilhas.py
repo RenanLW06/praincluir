@@ -95,9 +95,19 @@ def _linhas_csv(conteudo):
     return csv.reader(io.StringIO(texto, newline=""), delimiter=separador)
 
 
-def _ler_aba(linhas, rotulo):
+ABA_DISTRITO = re.compile(r"^D\s*(\d+)$", re.IGNORECASE)
+
+
+def _distrito_da_aba(titulo):
+    """Abas chamadas D1, D2... são os distritos (como na lista oficial)."""
+    achado = ABA_DISTRITO.match((titulo or "").strip())
+    return f"D{int(achado.group(1))}" if achado else None
+
+
+def _ler_aba(linhas, rotulo, distrito=None):
     """Lê uma aba. Retorna None se ela estiver vazia; erro se faltar coluna obrigatória.
-    `rotulo(numero)` identifica a linha nas mensagens (só o número, ou "aba · número")."""
+    `rotulo(numero)` identifica a linha nas mensagens (só o número, ou "aba · número").
+    `distrito` preenche o distrito quando a aba não tem essa coluna."""
     cabecalho = None
     resultado = []
     for numero, valores in enumerate(linhas, start=1):
@@ -119,6 +129,8 @@ def _ler_aba(linhas, rotulo):
                     for indice, coluna in cabecalho.items()}
         if all(v in (None, "") for v in registro.values()):
             continue
+        if distrito and "distrito" not in cabecalho.values():
+            registro["distrito"] = distrito
         resultado.append((rotulo(numero), registro))
     return None if cabecalho is None else resultado
 
@@ -126,7 +138,7 @@ def _ler_aba(linhas, rotulo):
 def ler_linhas(arquivo):
     """Retorna [(linha, {coluna: valor_bruto})] a partir de um .xlsx ou .csv.
 
-    No .xlsx todas as abas são lidas (ex.: uma aba por distrito). Com mais de uma aba
+    No .xlsx todas as abas são lidas; abas chamadas D1, D2... preenchem o distrito. Com mais de uma aba
     preenchida, a linha vira "Aba · número" para dar para achar o erro na planilha."""
     conteudo = arquivo.read()
     nome = (getattr(arquivo, "name", "") or "").lower()
@@ -138,14 +150,15 @@ def ler_linhas(arquivo):
         raise ErroPlanilha("Não foi possível ler o arquivo. Envie uma planilha .xlsx ou .csv válida.")
 
     if len(abas) == 1:
-        lidas = _ler_aba(abas[0][1], lambda n: n if n is not None else "")
+        lidas = _ler_aba(abas[0][1], lambda n: n if n is not None else "", _distrito_da_aba(abas[0][0]))
         if lidas is None:
             raise ErroPlanilha("A planilha está vazia.")
         return lidas
 
     resultado, alguma = [], False
     for titulo, linhas in abas:
-        lidas = _ler_aba(linhas, lambda n, t=titulo: f"{t} · {n}" if n is not None else f"Aba {t}: ")
+        lidas = _ler_aba(linhas, lambda n, t=titulo: f"{t} · {n}" if n is not None else f"Aba {t}: ",
+                         _distrito_da_aba(titulo))
         if lidas is not None:
             alguma = True
             resultado.extend(lidas)
