@@ -59,10 +59,15 @@ As cores ficam em `src/index.css` (bloco `@theme`): `marca-*` (vermelho), `fundo
 
 ## Salas e turmas
 
-- À esquerda, as salas (nome, monitor, nº de turmas e vagas ocupadas). **+ Nova sala** cria; **Editar sala** troca nome,
-  monitor ou desativa. O monitor da sala é quem vê as turmas dela e faz a chamada.
-- À direita, a **grade da semana** da sala no ano escolhido: linhas de segunda (turma A) a sexta (turma E) e colunas
-  D1 (1º tempo, 13:30–15:30) e D2 (2º tempo, 15:30–17:30). **+ Criar** abre uma turma (capacidade 6) naquele dia e horário.
+- No topo, **busca** por sala ou monitor (sem precisar de acento), filtro (com vagas, com turma lotada, sem turmas,
+  sem monitor) e **Inativas**. **+ Nova sala** cria uma sala.
+- **Visão geral**: todas as salas numa tabela só, uma linha por sala e uma coluna por dia (A–E) e D1/D2, com a
+  ocupação de cada turma. O cabeçalho e o nome da sala ficam fixos ao rolar. Clicar num número abre a turma; no nome,
+  abre a grade da sala; o **+** de uma célula vazia cria a turma (capacidade 6).
+- **Por sala**: lista compacta das salas ao lado (rola sozinha; no celular vira uma lista suspensa), setas ‹ › para
+  passar de uma sala para outra e a **grade da semana** da sala: segunda (turma A) a sexta (turma E) por
+  D1 (1º tempo, 13:30–15:30) e D2 (2º tempo, 15:30–17:30). **Editar sala** troca nome, monitor ou desativa.
+- A visão escolhida fica lembrada no navegador.
 - As cores mostram a ocupação: cinza (vazia), amarelo (com vagas), laranja (última vaga), vermelho (lotada).
 - Clicar numa turma abre o painel: crianças matriculadas, **Matricular** (busca por nome ou Código V), **Encerrar**
   (a matrícula termina hoje; o histórico fica) ou **Desfazer** (matrícula feita hoje por engano), capacidade e,

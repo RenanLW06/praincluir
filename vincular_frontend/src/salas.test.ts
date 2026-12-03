@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  COLUNAS_GRADE, chaveCelula, gradeDaSala, linhasDaGrade, nivelOcupacao, porcentagem, resumoDaSala,
+  COLUNAS_GRADE, chaveCelula, filtrarSalas, gradeDaSala, linhasDaGrade, nivelOcupacao, porcentagem, resumoDaSala,
 } from "./salas.ts";
 import type { Turma } from "./tipos.ts";
 
@@ -50,4 +50,23 @@ test("nível de ocupação", () => {
   assert.equal(porcentagem(3, 6), 50);
   assert.equal(porcentagem(9, 6), 100);
   assert.equal(porcentagem(1, 0), 0);
+});
+
+test("filtro das salas: busca sem acento por nome ou monitor, situação e inativas", () => {
+  const salas = [
+    { id: 1, nome: "Música Keyliane", ativa: true, profissional: 7, profissional_nome: "Joana" },
+    { id: 2, nome: "Judô", ativa: true, profissional: null, profissional_nome: null },
+    { id: 3, nome: "Dança", ativa: false, profissional: 8, profissional_nome: "Rita" },
+  ];
+  const turmas = [turma(1, 1, "A", "D1", 6), turma(2, 1, "B", "D1", 2), turma(3, 2, "A", "D2", 1)];
+  const ids = (f: Partial<Parameters<typeof filtrarSalas>[2]>) =>
+    filtrarSalas(salas, turmas, { busca: "", situacao: "todas", inativas: false, ...f }).map((s) => s.id);
+  assert.deepEqual(ids({}), [1, 2]);
+  assert.deepEqual(ids({ inativas: true }), [1, 2, 3]);
+  assert.deepEqual(ids({ busca: "musica" }), [1]);
+  assert.deepEqual(ids({ busca: "JOANA" }), [1]);
+  assert.deepEqual(ids({ situacao: "lotadas" }), [1]);
+  assert.deepEqual(ids({ situacao: "com_vagas" }), [1, 2]);
+  assert.deepEqual(ids({ situacao: "sem_monitor" }), [2]);
+  assert.deepEqual(ids({ situacao: "sem_turmas", inativas: true }), [3]);
 });
