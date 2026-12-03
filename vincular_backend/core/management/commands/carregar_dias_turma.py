@@ -17,7 +17,7 @@ class Command(BaseCommand):
             pares = [item.split("=") for item in opcoes["mapa"].split(",")]
             mapa = {letra.strip().upper(): int(dia) for letra, dia in pares}
         except ValueError:
-            raise CommandError("Formato inválido. Use, por exemplo: A=1,B=2,C=3,D=4,E=5")
+            raise CommandError("Formato inválido. Use, por exemplo: A=1,B=2,C=3,D=4,E=5") from None
         for letra, dia in mapa.items():
             DiaTurma.objects.update_or_create(letra=letra, defaults={"dia_semana": dia})
             self.stdout.write(f"{letra} -> dia {dia}")

@@ -1,0 +1,90 @@
+# Produção: banco + API + site (HTTPS automático) + backup diário.
+# Uso, na pasta deploy/:
+#   cp .env.exemplo .env      (e preencha)
+#   docker compose -f docker-compose.prod.yml up -d --build
+name: vincular
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-vincular}
+      POSTGRES_USER: ${DB_USER:-vincular}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no .env}
+    volumes:
+      - banco:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # Sem "ports": o banco não fica exposto para fora do servidor.
+
+  api:
+    build: ../vincular_backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?defina DJANGO_SECRET_KEY no .env}
+      DJANGO_ALLOWED_HOSTS: ${DOMINIO:?defina DOMINIO no .env},localhost,127.0.0.1,api
+      DJANGO_NUM_PROXIES: "1"   # o Caddy fica na frente
+      DJANGO_SSL_REDIRECT: "0"  # quem redireciona para HTTPS é o Caddy
+      DB_HOST: db
+      DB_NAME: ${DB_NAME:-vincular}
+      DB_USER: ${DB_USER:-vincular}
+      DB_PASSWORD: ${DB_PASSWORD}
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-3}
+      SESSAO_INATIVIDADE_HORAS: ${SESSAO_INATIVIDADE_HORAS:-8}
+      SESSAO_DURACAO_MAXIMA_DIAS: ${SESSAO_DURACAO_MAXIMA_DIAS:-7}
+    volumes:
+      - fotos:/dados/media
+    logging: &logs
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  web:
+    build:
+      context: ../vincular_frontend
+      args:
+        VITE_DDD_PADRAO: ${DDD_PADRAO:-}
+    restart: unless-stopped
+    depends_on: [api]
+    environment:
+      DOMINIO: ${DOMINIO}
+    ports:
+      - "${PORTA_HTTP:-80}:80"
+      - "${PORTA_HTTPS:-443}:443"
+    volumes:
+      - caddy_dados:/data  # certificados HTTPS
+      - caddy_config:/config
+    logging: *logs
+
+  backup:
+    image: postgres:16
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy  # só depois das migrações (o 1º backup já sai completo)
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    environment:
+      PGHOST: db
+      PGDATABASE: ${DB_NAME:-vincular}
+      PGUSER: ${DB_USER:-vincular}
+      PGPASSWORD: ${DB_PASSWORD}
+      BACKUP_DIAS: ${BACKUP_DIAS:-30}
+      BACKUP_HORA: ${BACKUP_HORA:-02}
+      TZ: America/Fortaleza
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - fotos:/media:ro
+      - ${PASTA_BACKUPS:-./backups}:/backups
+    logging: *logs
+
+volumes:
+  banco:
+  fotos:
+  caddy_dados:
+  caddy_config:

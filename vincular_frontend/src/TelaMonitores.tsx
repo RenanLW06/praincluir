@@ -341,7 +341,7 @@ export default function TelaMonitores({ euId }: { euId: number }) {
     carregar().catch((e: unknown) => setErro(textoDoErro(e)));
   }, []);
 
-  const lista = acessos ?? [];
+  const lista = useMemo(() => acessos ?? [], [acessos]);
   const visiveis = useMemo(() => {
     const filtrados = filtrarAcessos(lista, { perfil, inativos, busca });
     return soSemSala ? filtrados.filter((a) => a.perfil === "monitor" && a.ativo && a.salas.length === 0) : filtrados;

@@ -46,7 +46,7 @@ function dataCurta(valor: unknown): string {
 }
 
 /** Transforma um registro de auditoria em uma frase para a "Atividade recente". */
-export function descreverAtividade(reg: RegistroAuditoria, nomes: NomesConhecidos): Atividade {
+export function descreverAtividade(reg: RegistroAuditoria, nomes: NomesConhecidos = { criancas: {}, usuarios: {} }): Atividade {
   const antes: Valores = reg.valores_antes ?? {};
   const depois: Valores = reg.valores_depois ?? {};
   const base: Valores = reg.valores_depois ?? reg.valores_antes ?? {};
@@ -55,7 +55,7 @@ export function descreverAtividade(reg: RegistroAuditoria, nomes: NomesConhecido
 
   const idCrianca = reg.tabela === "crianca" ? reg.registro_id : Number(base["crianca_id"]);
   const nomeCrianca =
-    (idCrianca !== null && nomes.criancas[idCrianca]) || texto(base["nome"]) || `Criança #${String(idCrianca)}`;
+    (idCrianca !== null && nomes.criancas[idCrianca]) || reg.crianca_nome || texto(base["nome"]) || `Criança #${String(idCrianca)}`;
 
   let titulo = `${reg.tabela} (${reg.acao})`;
   let detalhe = "";
@@ -118,6 +118,6 @@ export function descreverAtividade(reg: RegistroAuditoria, nomes: NomesConhecido
     titulo,
     detalhe,
     quando: formatarDataHora(reg.data_hora),
-    por: (reg.usuario_id !== null && nomes.usuarios[reg.usuario_id]) || "Sistema",
+    por: (reg.usuario_id !== null && nomes.usuarios[reg.usuario_id]) || reg.usuario_nome || "Sistema",
   };
 }

@@ -1,0 +1,159 @@
+"""Crianças cadastradas mais de uma vez: encontrar e juntar.
+
+"Juntar" leva tudo da duplicada para a que fica (matrículas, presenças, realocações e
+registros), completa os dados que faltam e desliga a duplicada. Tudo numa transação e
+registrado na auditoria (pelos gatilhos do banco).
+"""
+import unicodedata
+from collections import defaultdict
+
+from django.db import connection, transaction
+from django.db.models import Count, Q
+from django.utils import timezone
+
+from .models import Crianca, Matricula, Ocorrencia, ParNaoDuplicado, Presenca, Realocacao
+
+CAMPOS_COMPLETAVEIS = ["data_nascimento", "responsavel", "telefone", "codigo_rm", "distrito", "foto"]
+NOMES_DIAS = {1: "Seg", 2: "Ter", 3: "Qua", 4: "Qui", 5: "Sex", 6: "Sáb", 7: "Dom"}
+
+
+class ErroJuncao(Exception):
+    pass
+
+
+def nome_normalizado(nome):
+    """Maiúsculas/minúsculas, acentos e espaços não importam."""
+    sem_acento = unicodedata.normalize("NFKD", nome or "").encode("ascii", "ignore").decode()
+    return " ".join(sem_acento.casefold().split())
+
+
+def _par(a, b):
+    return (a, b) if a < b else (b, a)
+
+
+def grupos_de_duplicadas():
+    """Grupos de crianças ativas com o mesmo nome (sem os pares já marcados como diferentes)."""
+    por_nome = defaultdict(list)
+    for c in Crianca.objects.filter(ativo=True).only("id", "nome"):
+        por_nome[nome_normalizado(c.nome)].append(c.pk)
+    ignorados = set(ParNaoDuplicado.objects.values_list("crianca_a_id", "crianca_b_id"))
+    grupos = []
+    for ids in por_nome.values():
+        if len(ids) < 2:
+            continue
+        pares = {_par(a, b) for i, a in enumerate(ids) for b in ids[i + 1:]}
+        if pares <= ignorados:
+            continue
+        grupos.append(ids)
+    return grupos
+
+
+def _detalhes(ids):
+    criancas = {
+        c.pk: c for c in Crianca.objects.filter(pk__in=ids).annotate(
+            n_presencas=Count("presencas", distinct=True),
+            n_registros=Count("ocorrencias", distinct=True),
+        )
+    }
+    salas = defaultdict(list)
+    for m in (Matricula.objects.filter(crianca_id__in=ids, data_fim__isnull=True)
+              .select_related("turma__sala", "turma__letra")
+              .order_by("turma__letra__dia_semana", "turma__horario")):
+        salas[m.crianca_id].append(f"{NOMES_DIAS.get(m.turma.letra.dia_semana, '?')} · {m.turma.horario} · {m.turma.sala.nome}")
+    return [
+        {
+            "id": c.pk, "nome": c.nome, "codigo_v": c.codigo_v,
+            "data_nascimento": c.data_nascimento.isoformat() if c.data_nascimento else None,
+            "responsavel": c.responsavel, "telefone": c.telefone, "criado_em": c.criado_em.isoformat(),
+            "salas": salas[c.pk], "presencas": c.n_presencas, "registros": c.n_registros,
+        }
+        for c in (criancas[i] for i in ids)
+    ]
+
+
+def _sugerida(itens):
+    """Qual manter: a que tem mais histórico (salas, presenças, registros); depois, a mais antiga."""
+    return max(itens, key=lambda c: (len(c["salas"]), c["presencas"] + c["registros"], -int(c["id"])))["id"]
+
+
+def listar_duplicadas():
+    grupos = []
+    for ids in grupos_de_duplicadas():
+        itens = _detalhes(sorted(ids))
+        nascimentos = {c["data_nascimento"] for c in itens if c["data_nascimento"]}
+        responsaveis = {nome_normalizado(c["responsavel"]) for c in itens if c["responsavel"]}
+        grupos.append({
+            "nome": itens[0]["nome"],
+            # Mesmo nome e mesmo nascimento (ou responsável) é quase certeza; nascimento diferente pede cuidado.
+            "confianca": "alta" if len(nascimentos) <= 1 and len(responsaveis) <= 1 else "conferir",
+            "sugerida": _sugerida(itens),
+            "criancas": itens,
+        })
+    grupos.sort(key=lambda g: (g["confianca"] != "alta", g["nome"]))
+    return grupos
+
+
+def marcar_como_diferentes(id_a, id_b):
+    a, b = _par(id_a, id_b)
+    ParNaoDuplicado.objects.get_or_create(crianca_a_id=a, crianca_b_id=b)
+
+
+@transaction.atomic
+def juntar(manter_id, duplicada_id):
+    if manter_id == duplicada_id:
+        raise ErroJuncao("Escolha duas crianças diferentes.")
+    criancas = {c.pk: c for c in Crianca.objects.select_for_update().filter(pk__in=[manter_id, duplicada_id])}
+    if len(criancas) != 2:
+        raise ErroJuncao("Criança não encontrada.")
+    manter, dup = criancas[manter_id], criancas[duplicada_id]
+    hoje = timezone.localdate()
+    resumo = {"matriculas": 0, "matriculas_encerradas": 0, "presencas": 0, "presencas_repetidas": 0,
+              "realocacoes": 0, "registros": 0, "campos_completados": []}
+
+    # Juntar é uma limpeza do cadastro: como na importação das planilhas, as regras de vaga
+    # e de dia/tempo não barram (a criança já estava nessas turmas, só que em dobro).
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT set_config('app.importando_matriculas', 'on', true)")
+
+    ativas_de_quem_fica = set(Matricula.objects.filter(crianca=manter, data_fim__isnull=True)
+                              .values_list("turma_id", flat=True))
+    for m in Matricula.objects.filter(crianca=dup):
+        if m.data_fim is None and m.turma_id in ativas_de_quem_fica:
+            m.data_fim = max(hoje, m.data_inicio)  # a mesma turma já está na que fica
+            resumo["matriculas_encerradas"] += 1
+        m.crianca = manter
+        m.save(update_fields=["crianca", "data_fim"])
+        resumo["matriculas"] += 1
+
+    marcadas = set(Presenca.objects.filter(crianca=manter).values_list("turma_id", "data"))
+    for p in Presenca.objects.filter(crianca=dup):
+        if (p.turma_id, p.data) in marcadas:
+            p.delete()  # a que fica já tem a presença desse dia (vale a dela)
+            resumo["presencas_repetidas"] += 1
+        else:
+            p.crianca = manter
+            p.save(update_fields=["crianca"])
+            resumo["presencas"] += 1
+
+    realocadas = set(Realocacao.objects.filter(crianca=manter).values_list("turma_origem_id", "data"))
+    for r in Realocacao.objects.filter(crianca=dup):
+        if (r.turma_origem_id, r.data) in realocadas:
+            r.delete()
+        else:
+            r.crianca = manter
+            r.save(update_fields=["crianca"])
+            resumo["realocacoes"] += 1
+
+    resumo["registros"] = Ocorrencia.objects.filter(crianca=dup).update(crianca=manter)
+
+    for campo in CAMPOS_COMPLETAVEIS:
+        if not getattr(manter, campo) and getattr(dup, campo):
+            setattr(manter, campo, getattr(dup, campo))
+            resumo["campos_completados"].append(campo)
+    if resumo["campos_completados"]:
+        manter.save(update_fields=resumo["campos_completados"])
+
+    dup.ativo = False
+    dup.save(update_fields=["ativo"])
+    ParNaoDuplicado.objects.filter(Q(crianca_a=dup) | Q(crianca_b=dup)).delete()
+    return {"manter": manter.pk, "duplicada": dup.pk, "codigo_v_desligado": dup.codigo_v, **resumo}

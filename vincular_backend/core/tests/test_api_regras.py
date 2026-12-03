@@ -12,14 +12,22 @@ from django.db import DatabaseError, connection, transaction
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from openpyxl import Workbook
-from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
 from core import planilhas
-from core.services import lista_chamada
 from core.models import (
-    Auditoria, Crianca, DiaTurma, Matricula, Presenca, Realocacao, Sala, Turma, Usuario,
+    Auditoria,
+    Crianca,
+    DiaTurma,
+    Matricula,
+    Presenca,
+    Realocacao,
+    Sala,
+    Sessao,
+    Turma,
+    Usuario,
 )
+from core.services import lista_chamada
 
 SEGUNDA = "2026-12-07"
 SEGUNDA_SEGUINTE = "2026-12-14"
@@ -126,7 +134,7 @@ class CadastroTests(BaseApi):
             foto = SimpleUploadedFile("foto.png", png_1x1(), content_type="image/png")
             resposta = self.admin_api.patch(f"/api/criancas/{c.pk}/", {"foto": foto}, format="multipart")
             self.assertEqual(resposta.status_code, 200, resposta.content)
-            self.assertIn("/media/criancas/", resposta.json()["foto"])
+            self.assertIn("/foto/?v=", resposta.json()["foto"])
             resposta = self.admin_api.patch(f"/api/criancas/{c.pk}/", {"foto": ""}, format="multipart")
             self.assertEqual(resposta.status_code, 200, resposta.content)
             self.assertIsNone(resposta.json()["foto"])
@@ -629,7 +637,7 @@ class MonitorTests(BaseApi):
         resposta = self.admin_api.patch(
             f"/api/usuarios/{self.monitor.pk}/", {"password": "nova-senha-456"}, format="json")
         self.assertEqual(resposta.status_code, 200, resposta.content)
-        self.assertFalse(Token.objects.filter(user=self.monitor).exists())
+        self.assertFalse(Sessao.objects.filter(usuario=self.monitor).exists())
         novo = self.client.post(
             "/api/auth/login/", {"login": "monitor1", "senha": "nova-senha-456"}, content_type="application/json")
         self.assertEqual(novo.status_code, 200)

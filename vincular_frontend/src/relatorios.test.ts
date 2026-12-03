@@ -66,3 +66,19 @@ test("rótulos do eixo X não encavalam e incluem as pontas", () => {
 test("ordem das situações é fixa: presente, atrasado, justificada, falta", () => {
   assert.deepEqual(SITUACOES_GRAFICO.map((s) => s.chave), ["presente", "atrasado", "ausente_justificada", "ausente"]);
 });
+
+test("telefone com DDD e link do WhatsApp", async () => {
+  const { telefoneComDDD, telefoneParaLigar, linkWhatsApp, mensagemBuscaAtiva } = await import("./relatorios.ts");
+  assert.equal(telefoneComDDD("(85) 98888-7777 / 3333-4444"), "85988887777");
+  assert.equal(telefoneComDDD("988887777/ 85 3333-4444"), "8533334444"); // o primeiro não tem DDD
+  assert.equal(telefoneComDDD("+55 85 98888-7777"), "85988887777");
+  assert.equal(telefoneComDDD("98888-7777"), null);
+  assert.equal(telefoneComDDD("985202965/992334774", "88"), "88985202965"); // sem DDD: usa o da cidade
+  assert.equal(telefoneComDDD("085 98888-7777"), "85988887777");
+  assert.equal(telefoneParaLigar("985202965/992334774"), "985202965");
+  assert.equal(telefoneParaLigar("(85) 98888-7777"), "+5585988887777");
+  assert.equal(telefoneParaLigar("sem"), null);
+  assert.equal(linkWhatsApp(null, "oi"), null);
+  assert.equal(linkWhatsApp("85 98888-7777", "oi tudo"), "https://wa.me/5585988887777?text=oi%20tudo");
+  assert.match(mensagemBuscaAtiva("MARIA DA SILVA", "JOAO PEDRO"), /^Olá, Maria! .*falta de Joao/);
+});

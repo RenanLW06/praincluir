@@ -18,6 +18,10 @@ import Icone from "./Icones.tsx";
 import { Cabecalho } from "./Layout.tsx";
 import {
   DIAS_CURTOS,
+  imprimirNoTemaClaro,
+  linkWhatsApp,
+  mensagemBuscaAtiva,
+  telefoneParaLigar,
   PRESETS,
   SITUACOES_GRAFICO,
   agrupamentoSugerido,
@@ -28,7 +32,7 @@ import {
   rotuloPeriodoLongo,
   variacao,
 } from "./relatorios.ts";
-import type { Agrupar, ChaveSituacao, Horario, Preset, Relatorio } from "./relatorios.ts";
+import type { Agrupar, BuscaAtiva, ChaveSituacao, Horario, Preset, Relatorio } from "./relatorios.ts";
 import { Aviso } from "./ui.tsx";
 
 const HORARIOS: { valor: Horario; rotulo: string }[] = [
@@ -98,7 +102,7 @@ function Painel({ titulo, subtitulo, children, tabela, acoes, className = "" }: 
             <button
               type="button"
               onClick={() => setVerTabela((v) => !v)}
-              className="rounded-lg border border-borda px-2.5 py-1 text-xs font-semibold text-stone-600 hover:bg-stone-50"
+              className="print:hidden rounded-lg border border-borda px-2.5 py-1 text-xs font-semibold text-stone-600 hover:bg-stone-50"
             >
               {verTabela ? "Ver gráfico" : "Ver tabela"}
             </button>
@@ -147,6 +151,8 @@ export default function TelaRelatorios() {
   const [dados, setDados] = useState<Relatorio | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
+  const [minimo, setMinimo] = useState(3);
+  const [baixando, setBaixando] = useState(false);
   const pedido = useRef(0);
 
   const intervaloValido = intervalo.de && intervalo.ate && intervalo.de <= intervalo.ate && diasNoIntervalo(intervalo.de, intervalo.ate) <= 731;
@@ -188,16 +194,48 @@ export default function TelaRelatorios() {
   const alternarSala = (id: number) => setSala((atual) => (atual === id ? null : id));
   const nomeSala = dados?.salas.find((s) => s.id === sala)?.nome;
 
+  async function baixarExcel() {
+    setBaixando(true);
+    try {
+      await api.baixarRelatorioExcel({ ...intervalo, sala, horario, agrupar, minimo });
+    } catch (e) {
+      setErro(textoDoErro(e));
+    } finally {
+      setBaixando(false);
+    }
+  }
+
+  const botao = "inline-flex items-center gap-2 rounded-xl border border-borda bg-white px-4 py-2 text-sm font-semibold text-stone-700 shadow-sm hover:bg-stone-50 disabled:opacity-50";
+
   return (
     <div>
-      <Cabecalho
-        eyebrow="Relatórios"
-        titulo="Painel de presenças"
-        subtitulo="Frequência das crianças por dia, semana e mês — no geral, por sala e por horário."
-      />
+      <div className="flex flex-wrap items-start justify-between gap-x-4">
+        <Cabecalho
+          eyebrow="Relatórios"
+          titulo="Painel de presenças"
+          subtitulo="Frequência das crianças por dia, semana e mês — no geral, por sala e por horário."
+        />
+        <div className="mb-6 flex gap-2 print:hidden">
+          <button type="button" className={botao} disabled={!dados || !intervaloValido || baixando} onClick={() => void baixarExcel()}>
+            ⬇ {baixando ? "Gerando..." : "Baixar Excel"}
+          </button>
+          <button type="button" className={botao} disabled={!dados} onClick={imprimirNoTemaClaro}>
+            🖨 Imprimir / PDF
+          </button>
+        </div>
+      </div>
+
+      {/* No papel, os filtros viram uma linha de texto */}
+      {dados && (
+        <p className="mb-4 hidden text-sm text-stone-700 print:block">
+          <strong>Período:</strong> {formatarDataBR(dados.filtro.de)} a {formatarDataBR(dados.filtro.ate)} ·{" "}
+          <strong>Sala:</strong> {nomeSala ?? "Todas"} · <strong>Horário:</strong> {horario ? NOME_HORARIO[horario] : "Todos"} ·{" "}
+          <strong>Gerado em:</strong> {new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
+        </p>
+      )}
 
       {/* Filtros: uma linha só, acima de tudo */}
-      <div className="sticky top-0 z-30 -mx-1 mb-6 rounded-2xl border border-borda bg-white/95 p-4 shadow-sm backdrop-blur">
+      <div className="print:hidden sticky top-0 z-30 -mx-1 mb-6 rounded-2xl border border-borda bg-white/95 p-4 shadow-sm backdrop-blur">
         <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
           <div>
             <Rotulo>Período</Rotulo>
@@ -266,6 +304,8 @@ export default function TelaRelatorios() {
           <Conteudo dados={dados} aoEscolherSala={alternarSala} salaAtiva={sala} aoEscolherHorario={(h) => setHorario((a) => (a === h ? "" : h))} />
         </div>
       )}
+
+      <SecaoBuscaAtiva sala={sala} horario={horario} nomeSala={nomeSala} minimo={minimo} aoMudarMinimo={setMinimo} />
     </div>
   );
 }
@@ -516,6 +556,112 @@ function TabelaCriancas({ dados }: { dados: Relatorio }) {
                         <span className="font-bold text-stone-900">{pct(c.taxa, 0)}</span>
                         {atencao && <span className="whitespace-nowrap rounded-full bg-amarelo-100 px-2 py-0.5 text-xs font-bold text-amarelo-700">⚠ atenção</span>}
                       </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Quem faltou várias aulas seguidas, sem justificativa: para a coordenação ligar antes que a criança abandone. */
+function SecaoBuscaAtiva({ sala, horario, nomeSala, minimo, aoMudarMinimo }: {
+  sala: number | null;
+  horario: Horario;
+  nomeSala?: string;
+  minimo: number;
+  aoMudarMinimo: (n: number) => void;
+}) {
+  const [busca, setBusca] = useState<BuscaAtiva | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    let valido = true;
+    api
+      .buscaAtiva({ sala, horario, minimo })
+      .then((b) => {
+        if (!valido) return;
+        setBusca(b);
+        setErro(null);
+      })
+      .catch((e: unknown) => valido && setErro(textoDoErro(e)));
+    return () => {
+      valido = false;
+    };
+  }, [sala, horario, minimo]);
+
+  const onde = [nomeSala, horario ? NOME_HORARIO[horario] : null].filter(Boolean).join(" · ");
+
+  return (
+    <section id="busca-ativa" className="mt-6 scroll-mt-40 rounded-2xl border border-borda bg-white p-5 shadow-sm">
+      <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-extrabold text-stone-900">
+            Busca ativa {busca && <span className="ml-1 rounded-full bg-red-50 px-2.5 py-0.5 text-sm font-bold text-red-800 ring-1 ring-red-200">{busca.total}</span>}
+          </h2>
+          <p className="text-sm text-stone-500">
+            Crianças que faltaram às últimas {minimo} aulas ou mais, sem justificativa{onde ? ` (${onde})` : ""}. Vale ligar para a família.
+            Não depende do período escolhido acima: olha sempre as aulas mais recentes.
+          </p>
+        </div>
+        <div className="print:hidden">
+          <Segmentado
+            rotulo="Faltas seguidas"
+            opcoes={[3, 4, 5].map((n) => ({ valor: String(n), rotulo: `${n}+ faltas` }))}
+            valor={String(minimo)}
+            aoMudar={(v) => aoMudarMinimo(Number(v))}
+          />
+        </div>
+      </header>
+      {erro && <Aviso tipo="erro" aoFechar={() => setErro(null)}>{erro}</Aviso>}
+      {!busca ? (
+        <p className="py-6 text-center text-stone-500">Carregando...</p>
+      ) : busca.criancas.length === 0 ? (
+        <p className="py-6 text-center text-stone-500">Nenhuma criança com {minimo} ou mais faltas seguidas. 🎉</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="text-xs uppercase tracking-wide text-stone-500">
+              <tr className="border-b border-borda">
+                <th className="px-2 py-2 text-left font-semibold">Criança</th>
+                <th className="px-2 py-2 text-right font-semibold">Faltas seguidas</th>
+                <th className="px-2 py-2 text-left font-semibold">Desde</th>
+                <th className="px-2 py-2 text-left font-semibold">Última presença</th>
+                <th className="px-2 py-2 text-left font-semibold">Responsável</th>
+                <th className="px-2 py-2 text-left font-semibold">Contato</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-borda">
+              {busca.criancas.map((c) => {
+                const discar = telefoneParaLigar(c.telefone);
+                const whatsapp = linkWhatsApp(c.telefone, mensagemBuscaAtiva(c.responsavel, c.nome));
+                return (
+                  <tr key={c.crianca} className="align-top hover:bg-stone-50">
+                    <td className="px-2 py-2">
+                      <span className="font-semibold text-stone-900">{c.nome}</span>
+                      <span className="ml-2 text-xs text-stone-500">{c.codigo_v}</span>
+                      {c.salas.length > 0 && <span className="block text-xs text-stone-500">{c.salas.join(" | ")}</span>}
+                    </td>
+                    <td className="px-2 py-2 text-right text-base font-extrabold tabular-nums text-red-800">{c.faltas_seguidas}</td>
+                    <td className="whitespace-nowrap px-2 py-2 tabular-nums">{formatarDataBR(c.desde)}</td>
+                    <td className="whitespace-nowrap px-2 py-2 tabular-nums">{c.ultima_presenca ? formatarDataBR(c.ultima_presenca) : <span className="text-stone-400">nenhuma</span>}</td>
+                    <td className="px-2 py-2">{c.responsavel ?? <span className="text-stone-400">—</span>}</td>
+                    <td className="px-2 py-2">
+                      <span className="block whitespace-nowrap tabular-nums">{c.telefone ?? <span className="text-stone-400">sem telefone</span>}</span>
+                      {discar && (
+                        <span className="mt-1 flex gap-1.5 print:hidden">
+                          <a href={`tel:${discar}`} className="rounded-lg border border-borda px-2 py-0.5 text-xs font-semibold text-stone-700 hover:bg-stone-100">📞 Ligar</a>
+                          {whatsapp && (
+                            <a href={whatsapp} target="_blank" rel="noreferrer" className="rounded-lg border border-green-300 bg-green-50 px-2 py-0.5 text-xs font-semibold text-green-800 hover:bg-green-100">
+                              WhatsApp
+                            </a>
+                          )}
+                        </span>
+                      )}
                     </td>
                   </tr>
                 );

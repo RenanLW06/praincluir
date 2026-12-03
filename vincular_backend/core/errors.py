@@ -1,7 +1,8 @@
-from rest_framework.response import Response
-from rest_framework.views import exception_handler, set_rollback
 from django.db import DatabaseError
 from django.db.models import ProtectedError
+from rest_framework.exceptions import Throttled
+from rest_framework.response import Response
+from rest_framework.views import exception_handler, set_rollback
 
 MENSAGEM_PROTEGIDO = ("Não é possível excluir: há matrículas, presenças ou outros "
                       "registros ligados a este item.")
@@ -22,6 +23,10 @@ def _sqlstate(original):
 
 def tratar_excecoes(exc, context):
     """Converte erros das regras do banco (gatilhos e restrições) em respostas 400."""
+    if isinstance(exc, Throttled):
+        minutos = max(1, round((exc.wait or 60) / 60))
+        texto = "1 minuto" if minutos == 1 else f"{minutos} minutos"
+        return Response({"detail": f"Muitas tentativas. Espere {texto} e tente de novo."}, status=429)
     resposta = exception_handler(exc, context)
     if resposta is not None:
         return resposta

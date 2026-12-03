@@ -93,3 +93,13 @@ test("registros da criança e diário da sala no histórico", () => {
   assert.equal(diario.titulo, "Diário da sala escrito");
   assert.equal(diario.detalhe, "Judô · 06/11/2026");
 });
+
+test("usa o nome que a API de auditoria já resolveu (criança além das 500 primeiras)", () => {
+  const a = descreverAtividade({
+    id: 9, usuario_id: 4, data_hora: "2026-12-03T10:00:00-03:00", tabela: "presenca", registro_id: 50, acao: "INSERT",
+    valores_antes: null, valores_depois: { crianca_id: 1234, situacao: "atrasado", data: "2026-12-03" },
+    crianca_id: 1234, crianca_nome: "Maria da Silva", usuario_nome: "Coordenação",
+  });
+  assert.match(a.titulo + a.detalhe, /Maria da Silva/);
+  assert.equal(a.por, "Coordenação");
+});

@@ -1,0 +1,32 @@
+# Com um domínio de verdade em DOMINIO (ex.: presenca.exemplo.org), o Caddy pede e renova
+# o certificado HTTPS sozinho (Let's Encrypt). Para testar na própria máquina: DOMINIO=localhost.
+{$DOMINIO:localhost} {
+	encode zstd gzip
+
+	# Planilhas das importações podem chegar a 15 MB cada (até 10 de uma vez).
+	request_body {
+		max_size 160MB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "same-origin"
+		Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+		-Server
+	}
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	# Site: arquivos com hash ficam em cache por 1 ano; o resto cai no index.html.
+	handle {
+		root * /srv
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} /index.html
+		file_server
+	}
+}

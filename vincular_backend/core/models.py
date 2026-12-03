@@ -1,3 +1,6 @@
+import uuid
+from pathlib import Path
+
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
 from django.db import models
 from django.db.models import F, Q
@@ -54,6 +57,26 @@ class Usuario(AbstractBaseUser):
         return self.nome
 
 
+def caminho_da_foto(instancia, nome_original):
+    """Nome aleatório: o arquivo não revela o nome da criança nem é fácil de adivinhar."""
+    extensao = Path(nome_original).suffix.lower()[:5] or ".jpg"
+    return f"criancas/{uuid.uuid4().hex}{extensao}"
+
+
+class Sessao(models.Model):
+    """Um acesso aberto (um aparelho). Guarda só o hash da chave: quem lê o banco
+    (ou um backup) não consegue entrar. Expira sem uso e também depois de um prazo máximo."""
+
+    chave_hash = models.CharField(max_length=64, primary_key=True)
+    usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name="sessoes")
+    criada_em = models.DateTimeField(auto_now_add=True)
+    usada_em = models.DateTimeField(auto_now_add=True)
+    aparelho = models.CharField(max_length=200, blank=True, default="")
+
+    class Meta:
+        db_table = "sessao"
+
+
 class Crianca(models.Model):
     nome = models.CharField(max_length=255)
     # Só o nome é obrigatório: a importação aceita planilhas incompletas.
@@ -62,7 +85,7 @@ class Crianca(models.Model):
     responsavel = models.CharField(max_length=255, null=True, blank=True)
     telefone = models.CharField(max_length=30, null=True, blank=True)
     codigo_rm = models.CharField(max_length=50, null=True, blank=True)
-    foto = models.ImageField(upload_to="criancas/", null=True, blank=True)
+    foto = models.ImageField(upload_to=caminho_da_foto, null=True, blank=True)
     distrito = models.CharField(max_length=100, null=True, blank=True)
     ativo = models.BooleanField(default=True)  # desligada = False (nunca apagar)
     criado_em = models.DateTimeField(auto_now_add=True)
@@ -74,6 +97,22 @@ class Crianca(models.Model):
 
     def __str__(self):
         return f"{self.nome} ({self.codigo_v})"
+
+
+class ParNaoDuplicado(models.Model):
+    """Duas crianças de nomes parecidos que o administrador confirmou serem pessoas diferentes
+    (não voltam a aparecer em "possíveis duplicadas")."""
+
+    crianca_a = models.ForeignKey(Crianca, on_delete=models.CASCADE, related_name="+")
+    crianca_b = models.ForeignKey(Crianca, on_delete=models.CASCADE, related_name="+")
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "par_nao_duplicado"
+        constraints = [
+            models.UniqueConstraint(fields=["crianca_a", "crianca_b"], name="uq_par_nao_duplicado"),
+            models.CheckConstraint(condition=Q(crianca_a__lt=F("crianca_b")), name="ck_par_ordenado"),
+        ]
 
 
 class Sala(models.Model):
@@ -201,7 +240,11 @@ class Presenca(models.Model):
 
     class Meta:
         db_table = "presenca"
-        indexes = [models.Index(fields=["turma", "data"]), models.Index(fields=["crianca", "data"])]
+        indexes = [
+            models.Index(fields=["turma", "data"]),
+            models.Index(fields=["crianca", "data"]),
+            models.Index(fields=["data"], name="presenca_data_idx"),  # relatórios por período
+        ]
         constraints = [
             models.UniqueConstraint(fields=["crianca", "turma", "data"], name="uq_presenca"),
             models.CheckConstraint(

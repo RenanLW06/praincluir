@@ -241,7 +241,7 @@ def gravar(plano_completo, ano, inicio):
     objetos = Crianca.objects.bulk_create(
         [Crianca(**{**c.dados, "codigo_v": c.dados.get("codigo_v") or ""}) for c in novas], batch_size=500)
     gerados = dict(Crianca.objects.filter(pk__in=[o.pk for o in objetos]).values_list("pk", "codigo_v"))
-    for crianca, objeto in zip(novas, objetos):
+    for crianca, objeto in zip(novas, objetos, strict=True):
         objeto.codigo_v = gerados.get(objeto.pk, objeto.codigo_v)
         crianca.existente = objeto
 

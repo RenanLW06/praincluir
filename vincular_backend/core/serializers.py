@@ -1,14 +1,27 @@
+import hashlib
 
+from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils import timezone
 from rest_framework import serializers
-from rest_framework.authtoken.models import Token
 from rest_framework.validators import UniqueValidator
 
+from .autenticacao import encerrar_sessoes
 from .models import (
-    Auditoria, Crianca, DiarioSala, DiaTurma, Matricula, Ocorrencia, Perfil, Presenca,
-    Realocacao, Sala, Situacao, Turma, Usuario,
+    Auditoria,
+    Crianca,
+    DiarioSala,
+    DiaTurma,
+    Matricula,
+    Ocorrencia,
+    Perfil,
+    Presenca,
+    Realocacao,
+    Sala,
+    Situacao,
+    Turma,
+    Usuario,
 )
 from .permissions import eh_administrador
 from .services import criancas_visiveis, turmas_do_usuario, validar_data_da_turma
@@ -78,7 +91,7 @@ class UsuarioSerializer(serializers.ModelSerializer):
             try:
                 validate_password(attrs["password"])
             except DjangoValidationError as erro:
-                raise serializers.ValidationError({"password": list(erro.messages)})
+                raise serializers.ValidationError({"password": list(erro.messages)}) from erro
 
         eu = self.context["request"].user
         if self.instance is not None and self.instance.pk == eu.pk:
@@ -129,10 +142,33 @@ class UsuarioSerializer(serializers.ModelSerializer):
         if salas is None and (instance.perfil != Perfil.MONITOR or not instance.ativo):
             salas = []
         self._vincular_salas(instance, salas)
-        if senha:
-            # Troca de senha derruba as sessões abertas daquele acesso.
-            Token.objects.filter(user=instance).delete()
+        if senha or not instance.ativo:
+            # Troca de senha ou desativação derruba as sessões abertas daquele acesso.
+            encerrar_sessoes(instance)
         return instance
+
+
+FORMATOS_DE_FOTO = {"JPEG", "PNG", "WEBP"}
+
+
+def validar_foto(arquivo):
+    """Foto da criança: imagem de verdade (o Pillow abre o arquivo), JPG/PNG/WEBP, até 5 MB."""
+    if not arquivo:
+        return arquivo
+    if arquivo.size > settings.TAMANHO_MAXIMO_FOTO:
+        raise serializers.ValidationError("A foto pode ter no máximo 5 MB.")
+    formato = getattr(getattr(arquivo, "image", None), "format", None)
+    if formato not in FORMATOS_DE_FOTO:
+        raise serializers.ValidationError("Envie a foto em JPG, PNG ou WEBP.")
+    return arquivo
+
+
+def url_da_foto(crianca):
+    """A foto só sai pela API (com login): /api/criancas/<id>/foto/?v=<versão>."""
+    if not crianca.foto:
+        return None
+    versao = hashlib.sha256(crianca.foto.name.encode()).hexdigest()[:10]
+    return f"/api/criancas/{crianca.pk}/foto/?v={versao}"
 
 
 CAMPOS_PUBLICOS_CRIANCA = [
@@ -194,6 +230,14 @@ class CriancaSerializer(serializers.ModelSerializer):
 
     def validate_codigo_rm(self, valor):
         return (valor or "").strip() or None
+
+    def validate_foto(self, valor):
+        return validar_foto(valor)
+
+    def to_representation(self, instancia):
+        dados = super().to_representation(instancia)
+        dados["foto"] = url_da_foto(instancia)
+        return dados
 
     def validate_distrito(self, valor):
         return (valor or "").strip() or None

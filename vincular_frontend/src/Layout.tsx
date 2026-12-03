@@ -112,8 +112,8 @@ export default function Layout({ usuario, pagina, aoNavegar, aoSair, children }:
   const administrador = usuario.perfil === "administrador";
 
   return (
-    <div className="flex min-h-screen flex-col bg-fundo text-stone-900">
-      <header className="bg-marca-600 text-white">
+    <div className="flex min-h-screen flex-col bg-fundo text-stone-900 print:bg-white">
+      <header className="bg-marca-600 text-white print:hidden">
         <div className="flex items-center justify-between gap-3 px-4 py-3 md:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <Logo />
@@ -134,7 +134,7 @@ export default function Layout({ usuario, pagina, aoNavegar, aoSair, children }:
 
       <nav
         aria-label="Menu principal"
-        className="flex gap-2 overflow-x-auto border-b border-borda bg-white px-3 py-2 lg:hidden"
+        className="flex gap-2 overflow-x-auto border-b border-borda bg-white px-3 py-2 lg:hidden print:hidden"
       >
         {itens
           .filter((i) => i.disponivel)
@@ -155,7 +155,7 @@ export default function Layout({ usuario, pagina, aoNavegar, aoSair, children }:
       </nav>
 
       <div className="flex flex-1">
-        <aside className="hidden w-80 shrink-0 border-r border-borda bg-white p-5 lg:block">
+        <aside className="hidden w-80 shrink-0 border-r border-borda bg-white p-5 lg:block print:hidden">
           <p className="mb-4 px-2 text-xs font-bold uppercase tracking-widest text-stone-500">Menu principal</p>
           <nav aria-label="Menu lateral" className="space-y-1">
             {itens.map((item) => (
@@ -163,7 +163,7 @@ export default function Layout({ usuario, pagina, aoNavegar, aoSair, children }:
             ))}
           </nav>
         </aside>
-        <main className="min-w-0 flex-1 px-4 py-6 md:px-10 md:py-8">
+        <main className="min-w-0 flex-1 px-4 py-6 md:px-10 md:py-8 print:p-0">
           <div className={`mx-auto ${pagina === "relatorios" ? "max-w-7xl" : "max-w-5xl"}`}>{children}</div>
         </main>
       </div>

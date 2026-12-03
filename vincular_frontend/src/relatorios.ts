@@ -157,3 +157,75 @@ export function indicesDeRotulo(total: number, larguraDisponivel: number, largur
   }
   return indices;
 }
+
+/** Imprime (ou salva em PDF) sempre no tema claro, que gasta menos tinta e lê melhor no papel. */
+export function imprimirNoTemaClaro(): void {
+  const raiz = document.documentElement;
+  const estavaEscuro = raiz.classList.contains("escuro");
+  if (estavaEscuro) raiz.classList.remove("escuro");
+  const voltar = () => {
+    if (estavaEscuro) raiz.classList.add("escuro");
+    window.removeEventListener("afterprint", voltar);
+  };
+  window.addEventListener("afterprint", voltar);
+  window.print();
+}
+
+/** DDD da cidade (VITE_DDD_PADRAO na hora do build), para completar telefones salvos sem DDD. */
+export const DDD_PADRAO: string = (import.meta.env?.VITE_DDD_PADRAO ?? "").replace(/\D/g, "").slice(0, 2);
+
+/**
+ * Primeiro telefone com DDD (10 ou 11 dígitos) de um texto como "(85) 98888-7777 / 3333-4444".
+ * Número sem DDD (8 ou 9 dígitos) ganha o `ddd` padrão, se houver.
+ */
+export function telefoneComDDD(texto: string | null, ddd = DDD_PADRAO): string | null {
+  if (!texto) return null;
+  for (const pedaco of texto.split(/[/,;]|\s{2,}|\be\b/)) {
+    let digitos = pedaco.replace(/\D/g, "").replace(/^0(?=\d{10,11}$)/, ""); // 0 85 ... de interurbano
+    if (digitos.startsWith("55") && digitos.length >= 12) digitos = digitos.slice(2);
+    if (digitos.length === 10 || digitos.length === 11) return digitos;
+    if (ddd.length === 2 && (digitos.length === 8 || digitos.length === 9)) return ddd + digitos;
+  }
+  return null;
+}
+
+/** Primeiro número que dá para discar (com DDD, ou só o local, que funciona na mesma cidade). */
+export function telefoneParaLigar(texto: string | null, ddd = DDD_PADRAO): string | null {
+  const completo = telefoneComDDD(texto, ddd);
+  if (completo) return `+55${completo}`;
+  for (const pedaco of (texto ?? "").split(/[/,;]|\s{2,}|\be\b/)) {
+    const digitos = pedaco.replace(/\D/g, "");
+    if (digitos.length === 8 || digitos.length === 9) return digitos;
+  }
+  return null;
+}
+
+/** Link do WhatsApp com a mensagem já escrita (só quando dá para saber o DDD). */
+export function linkWhatsApp(telefone: string | null, mensagem: string, ddd = DDD_PADRAO): string | null {
+  const numero = telefoneComDDD(telefone, ddd);
+  return numero ? `https://wa.me/55${numero}?text=${encodeURIComponent(mensagem)}` : null;
+}
+
+export function mensagemBuscaAtiva(responsavel: string | null, crianca: string): string {
+  const primeiro = (nome: string) => nome.trim().split(/\s+/)[0]?.toLowerCase().replace(/^./, (l) => l.toUpperCase()) ?? "";
+  const ola = responsavel ? `Olá, ${primeiro(responsavel)}! ` : "Olá! ";
+  return `${ola}Aqui é da coordenação. Sentimos falta de ${primeiro(crianca)} nas últimas aulas. Está tudo bem? Podemos ajudar em algo para ${primeiro(crianca)} voltar?`;
+}
+
+export interface BuscaAtiva {
+  minimo: number;
+  janela_dias: number;
+  total: number;
+  criancas: {
+    crianca: number;
+    nome: string;
+    codigo_v: string;
+    responsavel: string | null;
+    telefone: string | null;
+    faltas_seguidas: number;
+    desde: string;
+    ultima_falta: string;
+    ultima_presenca: string | null;
+    salas: string[];
+  }[];
+}

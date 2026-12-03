@@ -1,0 +1,8 @@
+# Verificação de código (ruff check .). Erros reais + imports organizados.
+line-length = 120
+target-version = "py313"
+extend-exclude = ["core/migrations"]
+
+[lint]
+select = ["E4", "E7", "E9", "F", "I", "B"]
+ignore = ["E741"]  # "l" para "linha" é comum aqui e legível

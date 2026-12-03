@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 
-import { api, ErroApi, textoDoErro } from "./api.ts";
+import { api, carregarFoto, ErroApi, textoDoErro } from "./api.ts";
 import { hojeISO } from "./calendario.ts";
 import {
   camposAlterados, errosDosCampos, formDe, formVazio, montarMultipart, validarForm,
@@ -37,9 +37,28 @@ function Campo({ rotulo, erro, dica, obrigatorio, children }: CampoProps) {
   );
 }
 
+/** Baixa a foto protegida (com login) e devolve um endereço que o <img> consegue mostrar. */
+function useFoto(foto: string | null): string | null {
+  const [carregada, setCarregada] = useState<{ de: string; url: string } | null>(null);
+  useEffect(() => {
+    if (!foto) return;
+    let ativo = true;
+    carregarFoto(foto)
+      .then((url) => {
+        if (ativo) setCarregada({ de: foto, url });
+      })
+      .catch(() => undefined); // sem foto: mostra as iniciais
+    return () => {
+      ativo = false;
+    };
+  }, [foto]);
+  return foto && carregada?.de === foto ? carregada.url : null;
+}
+
 export function Iniciais({ nome, foto, tamanho = "h-10 w-10" }: { nome: string; foto: string | null; tamanho?: string }) {
-  if (foto) {
-    return <img src={foto} alt="" className={`${tamanho} shrink-0 rounded-full object-cover border border-borda`} />;
+  const url = useFoto(foto);
+  if (url) {
+    return <img src={url} alt="" className={`${tamanho} shrink-0 rounded-full object-cover border border-borda`} />;
   }
   const letras = nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join("");
   // Cor fixa por nome, alternando entre vermelho, laranja e amarelo.
@@ -99,8 +118,8 @@ export default function FormCrianca({ crianca, aoFechar, aoSalvar }: Props) {
 
   function escolherFoto(arquivo: File | undefined) {
     if (!arquivo) return;
-    if (!arquivo.type.startsWith("image/")) {
-      setErros((e) => ({ ...e, foto: "Escolha um arquivo de imagem (JPG ou PNG)." }));
+    if (!["image/jpeg", "image/png", "image/webp"].includes(arquivo.type)) {
+      setErros((e) => ({ ...e, foto: "Escolha uma foto em JPG, PNG ou WEBP." }));
     } else if (arquivo.size > TAMANHO_MAXIMO_FOTO) {
       setErros((e) => ({ ...e, foto: "A foto deve ter no máximo 5 MB." }));
     } else {
@@ -215,7 +234,7 @@ export default function FormCrianca({ crianca, aoFechar, aoSalvar }: Props) {
               <input
                 ref={entradaFoto}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 className="hidden"
                 onChange={(e) => escolherFoto(e.target.files?.[0])}
               />
