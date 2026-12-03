@@ -15,7 +15,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import importacao_matriculas, planilhas, planilhas_matriculas
+from . import importacao_matriculas, planilhas, planilhas_matriculas, relatorios
 from .models import (
     Auditoria, Crianca, DiarioSala, DiaTurma, Matricula, Ocorrencia, Presenca,
     Realocacao, Sala, Turma, Usuario,
@@ -254,7 +254,7 @@ class RealocacaoViewSet(BaseViewSet):
 
 class PresencaViewSet(BaseViewSet):
     serializer_class = PresencaSerializer
-    filterset_fields = {"turma": ["exact"], "crianca": ["exact"], "situacao": ["exact"],
+    filterset_fields = {"turma": ["exact"], "crianca": ["exact"], "situacao": ["exact", "in"],
                         "data": ["exact", "gte", "lte"]}
 
     def get_queryset(self):
@@ -370,7 +370,7 @@ def _presencas_da_crianca(crianca, turmas, data, ano):
         .select_related("turma__sala", "turma__letra", "registrado_por")
         .order_by("-data", "turma__horario")
     )
-    resumo = {"aulas": 0, "presente": 0, "ausente": 0, "ausente_justificada": 0}
+    resumo = {"aulas": 0, "presente": 0, "atrasado": 0, "ausente": 0, "ausente_justificada": 0}
     registros = []
     for p in historico:
         resumo["aulas"] += 1
@@ -380,7 +380,9 @@ def _presencas_da_crianca(crianca, turmas, data, ano):
             "situacao": p.situacao, "justificativa": p.justificativa,
             "registrado_por": p.registrado_por.nome,
         })
-    resumo["frequencia"] = round(100 * resumo["presente"] / resumo["aulas"]) if resumo["aulas"] else None
+    # Frequência: presentes, atrasados e justificados contam como presença.
+    contadas = resumo["presente"] + resumo["atrasado"] + resumo["ausente_justificada"]
+    resumo["frequencia"] = round(100 * contadas / resumo["aulas"]) if resumo["aulas"] else None
 
     return {
         "crianca": {"id": crianca.pk, "nome": crianca.nome, "codigo_v": crianca.codigo_v, "ativo": crianca.ativo},
@@ -663,6 +665,30 @@ class ExportacaoCriancasView(ContextoAuditoriaMixin, APIView):
             for c in consulta
         ]
         return _resposta_xlsx(planilhas.gerar_xlsx("criancas", cabecalhos, linhas), "criancas.xlsx")
+
+
+class RelatorioPresencasView(ContextoAuditoriaMixin, APIView):
+    """Painel de presença: `?de=&ate=` (padrão: últimos 30 dias), `?sala=`, `?horario=D1|D2`,
+    `?agrupar=dia|semana|mes`. Presentes, atrasados e justificados contam como presença."""
+
+    permission_classes = [EhAdministrador]
+
+    def get(self, request):
+        ate = _data_da_query(request, "ate", padrao=timezone.localdate())
+        de = _data_da_query(request, "de", padrao=ate - dt.timedelta(days=29))
+        if de > ate:
+            raise serializers.ValidationError({"de": ["A data inicial deve ser antes da final."]})
+        if (ate - de).days > 731:
+            raise serializers.ValidationError({"de": ["Escolha um período de até 2 anos."]})
+        agrupar = request.query_params.get("agrupar") or "dia"
+        if agrupar not in relatorios.AGRUPAMENTOS:
+            raise serializers.ValidationError({"agrupar": ["Use dia, semana ou mes."]})
+        horario = request.query_params.get("horario") or None
+        if horario not in (None, "D1", "D2"):
+            raise serializers.ValidationError({"horario": ["Use D1 ou D2."]})
+        sala = request.query_params.get("sala")
+        sala = int(sala) if sala and sala.isdigit() else None
+        return Response(relatorios.relatorio_de_presencas(de, ate, sala, horario, agrupar))
 
 
 class ExportacaoPresencasView(ContextoAuditoriaMixin, APIView):

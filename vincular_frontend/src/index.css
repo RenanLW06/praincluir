@@ -31,6 +31,37 @@
   --color-superficie: #ffffff;
 }
 
+/* Cores dos gráficos (validadas para daltonismo e contraste; veja src/relatorios.ts).
+   Ordem fixa das situações: presente, atrasado, justificada, falta. */
+:root {
+  --serie-presente: #008a17;
+  --serie-atrasado: #f2a600;
+  --serie-justificada: #257de0;
+  --serie-ausente: #ec4647;
+  --grafico-grade: #ebe6e2;
+  --grafico-eixo: #a8a29e;
+  /* Escala sequencial (um só tom de azul, claro -> escuro) e a cor do texto sobre cada passo */
+  --seq-1: #cce3fd; --seq-t-1: #0e3d7e;
+  --seq-2: #90c2f9; --seq-t-2: #0e3d7e;
+  --seq-3: #5aa0f0; --seq-t-3: #0b2547;
+  --seq-4: #257de0; --seq-t-4: #ffffff;
+  --seq-5: #0e3d7e; --seq-t-5: #ffffff;
+}
+
+html.escuro {
+  --serie-presente: #1e8f4e;
+  --serie-atrasado: #d28e05;
+  --serie-justificada: #338ced;
+  --serie-ausente: #eb6263;
+  --grafico-grade: #352b26;
+  --grafico-eixo: #6f625b;
+  --seq-1: #182a42; --seq-t-1: #bcd9fb;
+  --seq-2: #1c3f6b; --seq-t-2: #d6e8fd;
+  --seq-3: #22589a; --seq-t-3: #ffffff;
+  --seq-4: #338ced; --seq-t-4: #0b1a2e;
+  --seq-5: #9ccbfa; --seq-t-5: #0b1a2e;
+}
+
 html {
   -webkit-tap-highlight-color: transparent;
 }
@@ -95,7 +126,15 @@ html.escuro {
   --color-amber-50: #30260c;
   --color-amber-200: #6a5414;
   --color-amber-600: #fbbf24;
+  --color-amber-100: #40320e;
+  --color-amber-700: #fcd34d;
   --color-amber-800: #fcd34d;
+
+  --color-blue-50: #10203a;
+  --color-blue-100: #142a4a;
+  --color-blue-200: #1d3d6b;
+  --color-blue-700: #93c5fd;
+  --color-blue-800: #bfdbfe;
 }
 
 /* Fora das camadas do Tailwind, então valem por cima das classes utilitárias. */

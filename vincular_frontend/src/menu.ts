@@ -5,6 +5,7 @@ export type Pagina =
   | "criancas"
   | "salas"
   | "presenca"
+  | "relatorios"
   | "diario"
   | "monitores"
   | "importacao"
@@ -15,6 +16,7 @@ export type NomeIcone =
   | "crianca"
   | "salas"
   | "presenca"
+  | "relatorios"
   | "diario"
   | "monitores"
   | "importacao"
@@ -34,6 +36,7 @@ export const MENU: ItemMenu[] = [
   { id: "criancas", rotulo: "Crianças", icone: "crianca", descricao: "Consultar e editar cadastros", disponivel: true, perfis: ["administrador", "monitor"] },
   { id: "salas", rotulo: "Salas e turmas", icone: "salas", descricao: "Salas, turmas e matrículas", disponivel: true, perfis: ["administrador"] },
   { id: "presenca", rotulo: "Presença", icone: "presenca", descricao: "Registrar frequência e faltas", disponivel: true, perfis: ["administrador"] },
+  { id: "relatorios", rotulo: "Relatórios", icone: "relatorios", descricao: "Painel de presenças por período, sala e horário", disponivel: true, perfis: ["administrador"] },
   { id: "diario", rotulo: "Diário das salas", icone: "diario", descricao: "Como foi o dia em cada sala", disponivel: true, perfis: ["administrador", "monitor"] },
   { id: "monitores", rotulo: "Monitores", icone: "monitores", descricao: "Acessos e salas de cada monitor", disponivel: true, perfis: ["administrador"] },
   { id: "importacao", rotulo: "Importação", icone: "importacao", descricao: "Enviar planilhas Excel ou CSV", disponivel: true, perfis: ["administrador"] },

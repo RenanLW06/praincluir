@@ -11,7 +11,7 @@ test("administrador começa na visão geral; monitor, nas crianças", () => {
 test("monitor não vê itens só do administrador", () => {
   const ids = menuDoPerfil("monitor").map((i) => i.id);
   assert.deepEqual(ids, ["criancas", "diario"]); // presença é só do administrador
-  assert.equal(menuDoPerfil("administrador").length, 8);
+  assert.equal(menuDoPerfil("administrador").length, 9);
 });
 
 test("hash válido abre a página; inválido, indisponível ou proibido volta ao início", () => {
@@ -26,6 +26,8 @@ test("hash válido abre a página; inválido, indisponível ou proibido volta ao
   assert.equal(paginaDoHash("#/salas", "monitor"), "criancas");
   assert.equal(paginaDoHash("#/monitores", "administrador"), "monitores");
   assert.equal(paginaDoHash("#/monitores", "monitor"), "criancas"); // só administrador gerencia acessos
+  assert.equal(paginaDoHash("#/relatorios", "administrador"), "relatorios");
+  assert.equal(paginaDoHash("#/relatorios", "monitor"), "criancas"); // painel é da coordenação
   assert.equal(paginaDoHash("#/historico", "administrador"), "historico");
   assert.equal(paginaDoHash("#/historico", "monitor"), "criancas");
   assert.equal(paginaDoHash("#/qualquer", "monitor"), "criancas");

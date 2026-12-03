@@ -27,7 +27,7 @@ export interface Turma {
   ocupadas?: number;
 }
 
-export type Situacao = "presente" | "ausente" | "ausente_justificada";
+export type Situacao = "presente" | "atrasado" | "ausente" | "ausente_justificada";
 
 export interface Pagina<T> {
   count: number;
@@ -201,7 +201,7 @@ export interface PresencasDaCrianca {
   turmas: (TurmaDaCrianca & { data_inicio: string })[];
   aulas: AulaDaCrianca[];
   historico: RegistroPresenca[];
-  resumo: { aulas: number; presente: number; ausente: number; ausente_justificada: number; frequencia: number | null };
+  resumo: { aulas: number; presente: number; atrasado: number; ausente: number; ausente_justificada: number; frequencia: number | null };
 }
 
 /** Registro da criança: ocorrido ou evolução (tabela `ocorrencia`). */

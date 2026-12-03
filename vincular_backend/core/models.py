@@ -183,6 +183,11 @@ class Situacao(models.TextChoices):
     PRESENTE = "presente", "Presente"
     AUSENTE = "ausente", "Ausente"
     AUSENTE_JUSTIFICADA = "ausente_justificada", "Ausente justificada"
+    ATRASADO = "atrasado", "Atrasado"
+
+
+# Situações que contam como presença no dia (frequência e totais de presentes).
+SITUACOES_CONTADAS = (Situacao.PRESENTE, Situacao.ATRASADO, Situacao.AUSENTE_JUSTIFICADA)
 
 
 class Presenca(models.Model):
