@@ -6,6 +6,7 @@ import { menuDoPerfil } from "./menu.ts";
 import type { ItemMenu, Pagina } from "./menu.ts";
 import { useTema } from "./tema.ts";
 import type { Usuario } from "./tipos.ts";
+import Logo from "./Logo.tsx";
 
 /** Botão sol/lua do cabeçalho: alterna entre tema claro e escuro. */
 export function BotaoTema() {
@@ -115,12 +116,7 @@ export default function Layout({ usuario, pagina, aoNavegar, aoSair, children }:
       <header className="bg-marca-600 text-white">
         <div className="flex items-center justify-between gap-3 px-4 py-3 md:px-6">
           <div className="flex min-w-0 items-center gap-3">
-            <div
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-2xl font-bold text-marca-600"
-              aria-hidden="true"
-            >
-              ✳
-            </div>
+            <Logo />
             <div className="min-w-0 leading-tight">
               <p className="truncate text-[11px] font-extrabold uppercase md:text-lg md:tracking-wide">Plataforma de gestão</p>
               <p className="truncate text-xs text-white/80 md:text-sm">Crianças e Salas</p>

@@ -4,6 +4,7 @@ import type { FormEvent } from "react";
 import { textoDoErro } from "./api.ts";
 import { useAuth } from "./AuthContext.tsx";
 import { BotaoTema } from "./Layout.tsx";
+import Logo from "./Logo.tsx";
 
 const CAMPO =
   "mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base focus:border-marca-600 focus:outline-none focus:ring-2 focus:ring-marca-200";
@@ -31,12 +32,7 @@ export default function Login() {
     <div className="flex min-h-screen flex-col bg-fundo">
       <header className="bg-marca-600 text-white">
         <div className="flex items-center gap-3 px-4 py-3 md:px-6">
-          <div
-            className="flex h-11 w-11 items-center justify-center rounded-xl bg-white text-2xl font-bold text-marca-600"
-            aria-hidden="true"
-          >
-            ✳
-          </div>
+          <Logo />
           <div className="leading-tight">
             <p className="text-sm font-extrabold uppercase tracking-wide md:text-lg">Plataforma de gestão</p>
             <p className="text-xs text-white/80 md:text-sm">Crianças e Salas</p>
