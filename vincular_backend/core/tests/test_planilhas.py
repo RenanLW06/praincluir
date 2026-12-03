@@ -70,6 +70,48 @@ class PlanilhaTests(unittest.TestCase):
         self.assertEqual(erros, [])
         self.assertIsNone(registros[0]["codigo_v"])
 
+    def test_formato_da_lista_oficial_com_varias_abas(self):
+        wb = Workbook()
+        cab = ["N", "TURMA", "NOME", "RM", "CODIGO VINCULAR", "DATA NASC.", "IDADE", "RESPONSAVEIS",
+               "Nº DE TELEFONE", None, dt.datetime(2026, 2, 1)]
+        d1 = wb.active
+        d1.title = "D1"
+        d1.append(cab)
+        d1.append(["=ROW(A1)", "C", " MARIA SILVA", 2024006104.0, "V4076", dt.datetime(2022, 11, 10),
+                   "=INT((TODAY()-F2)/365.26)", "ANA", 996172051.0, None, "P"])
+        d2 = wb.create_sheet("D2")
+        d2.append(cab)
+        d2.append([1, "A", "JOAO", "2022027250", "V0004", "09/04/2020", None, "RITA", "987339502/ 987384965"])
+        d2.append([2, "B", "SEM RESPONSAVEL", None, "V0005", "01/01/2019", None, None, "988"])
+        wb.create_sheet("vazia")
+        saida = io.BytesIO()
+        wb.save(saida)
+        saida.seek(0)
+        registros, erros = planilhas.validar_linhas(planilhas.ler_linhas(saida), hoje=dt.date(2026, 12, 3))
+        self.assertEqual([r["linha"] for r in registros], ["D1 · 2", "D2 · 2"])
+        maria, joao = registros
+        self.assertEqual((maria["nome"], maria["codigo_rm"], maria["codigo_v"], maria["telefone"]),
+                         ("MARIA SILVA", "2024006104", "V4076", "996172051"))
+        self.assertEqual(maria["data_nascimento"], dt.date(2022, 11, 10))
+        self.assertEqual(joao["telefone"], "987339502/ 987384965")
+        self.assertEqual(erros, [{"linha": "D2 · 3", "erro": "campo obrigatório vazio: responsavel"}])
+
+    def test_aba_sem_coluna_obrigatoria_e_identificada(self):
+        wb = Workbook()
+        wb.active.append(["NOME", "DATA NASC.", "RESPONSÁVEL", "TELEFONE"])
+        wb.create_sheet("D2").append(["RM", "DATA NASC.", "RESPONSÁVEL", "TELEFONE"])
+        saida = io.BytesIO()
+        wb.save(saida)
+        saida.seek(0)
+        with self.assertRaisesRegex(planilhas.ErroPlanilha, "Aba D2: .*nome"):
+            planilhas.ler_linhas(saida)
+
+    def test_modelo_segue_a_lista_oficial(self):
+        from openpyxl import load_workbook
+        aba = load_workbook(io.BytesIO(planilhas.modelo_importacao_criancas())).active
+        self.assertEqual([c.value for c in aba[1]],
+                         ["NOME", "RM", "CÓDIGO VINCULAR", "DATA NASC.", "IDADE", "RESPONSÁVEL", "TELEFONE"])
+
     def test_modelo_e_exportacao_geram_xlsx(self):
         conteudo = planilhas.modelo_importacao_criancas()
         registros, erros = planilhas.validar_linhas(planilhas.ler_linhas(io.BytesIO(conteudo)))

@@ -102,7 +102,7 @@ export interface Crianca {
 export type AcaoImportacao = "nova" | "atualizada" | "sem_alteracao";
 
 export interface LinhaImportacao {
-  linha: number;
+  linha: number | string;
   codigo_v: string | null; // null: o sistema vai gerar ao confirmar
   nome: string;
   acao: AcaoImportacao;
@@ -116,7 +116,7 @@ export interface ResultadoImportacao {
   novas: number;
   atualizadas: number;
   sem_alteracao: number;
-  erros: { linha: number; erro: string }[];
+  erros: { linha: number | string; erro: string }[];
   linhas: LinhaImportacao[];
   avisos?: number;
   mensagem: string;

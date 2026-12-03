@@ -10,13 +10,12 @@ import type { AcaoImportacao, ResultadoImportacao } from "./tipos.ts";
 const TAMANHO_MAXIMO = 5 * 1024 * 1024;
 
 const COLUNAS: { nome: string; descricao: string; obrigatoria: boolean }[] = [
-  { nome: "nome", descricao: "Nome completo da criança", obrigatoria: true },
-  { nome: "data_nascimento", descricao: "dd/mm/aaaa ou data do Excel", obrigatoria: true },
-  { nome: "codigo_v", descricao: "Opcional: em branco, o sistema gera (V0001, V0002...)", obrigatoria: false },
-  { nome: "responsavel", descricao: "Nome do responsável", obrigatoria: true },
-  { nome: "telefone", descricao: "Telefone para contato", obrigatoria: true },
-  { nome: "codigo_rm", descricao: "Opcional", obrigatoria: false },
-  { nome: "distrito", descricao: "Opcional", obrigatoria: false },
+  { nome: "NOME", descricao: "Nome completo da criança", obrigatoria: true },
+  { nome: "RM", descricao: "Opcional: código RM da escola", obrigatoria: false },
+  { nome: "CÓDIGO VINCULAR", descricao: "Opcional: em branco, o sistema gera (V0001, V0002...)", obrigatoria: false },
+  { nome: "DATA NASC.", descricao: "dd/mm/aaaa ou data do Excel", obrigatoria: true },
+  { nome: "RESPONSÁVEL", descricao: "Nome do responsável", obrigatoria: true },
+  { nome: "TELEFONE", descricao: "Um ou mais telefones (ex.: 988888888/ 997777777)", obrigatoria: true },
 ];
 
 const ABAS: { acao: AcaoImportacao; rotulo: string }[] = [
@@ -251,7 +250,8 @@ export default function TelaImportacao() {
               Como montar a planilha
             </h2>
             <p className="mt-3 text-sm text-stone-600">
-              Uma linha de cabeçalho com as colunas abaixo (acentos e variações como “Código V” são aceitos).
+              Use o formato da lista oficial: cabeçalho com as colunas abaixo, em qualquer ordem. Colunas como Nº,
+              TURMA, IDADE e as de presença por mês são ignoradas, e todas as abas (D1, D2...) são lidas.
               Com <strong>Código V</strong> que já existe, a criança é <strong>atualizada</strong>; sem Código V, ela
               é <strong>cadastrada</strong> e o sistema gera o código. Células vazias não apagam dados.
             </p>
@@ -410,7 +410,7 @@ export default function TelaImportacao() {
                 <tbody className="divide-y divide-stone-100">
                   {previa.erros.map((e) => (
                     <tr key={e.linha}>
-                      <td className="px-4 py-2 font-mono">{e.linha}</td>
+                      <td className="whitespace-nowrap px-4 py-2 font-mono">{e.linha}</td>
                       <td className="px-4 py-2 text-red-700">{e.erro}</td>
                     </tr>
                   ))}

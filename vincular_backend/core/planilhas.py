@@ -6,6 +6,7 @@ import re
 import unicodedata
 
 from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Alignment, Font, PatternFill
 
 XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -17,10 +18,14 @@ ALIASES = {
     "nome": "nome", "nome_da_crianca": "nome", "crianca": "nome",
     "data_nascimento": "data_nascimento", "data_de_nascimento": "data_nascimento",
     "nascimento": "data_nascimento", "dt_nascimento": "data_nascimento",
+    "data_nasc": "data_nascimento", "dt_nasc": "data_nascimento",
     "codigo_v": "codigo_v", "cod_v": "codigo_v", "codigo_vincular": "codigo_v",
     "responsavel": "responsavel", "nome_do_responsavel": "responsavel", "nome_responsavel": "responsavel",
+    "responsaveis": "responsavel",
     "telefone": "telefone", "telefone_para_contato": "telefone",
-    "telefone_contato": "telefone", "contato": "telefone",
+    "telefone_contato": "telefone", "contato": "telefone", "telefones": "telefone",
+    "n_de_telefone": "telefone", "no_de_telefone": "telefone", "n_telefone": "telefone",
+    "numero_de_telefone": "telefone", "celular": "telefone",
     "codigo_rm": "codigo_rm", "cod_rm": "codigo_rm", "rm": "codigo_rm",
     "distrito": "distrito",
 }
@@ -62,12 +67,14 @@ def _data(valor):
     raise ValueError(f"data inválida: {texto!r}")
 
 
-def _linhas_xlsx(conteudo):
+def _abas_xlsx(conteudo):
+    """[(nome_da_aba, linhas)] de todas as abas visíveis da pasta de trabalho."""
     try:
         planilha = load_workbook(io.BytesIO(conteudo), read_only=True, data_only=True)
     except Exception as exc:  # arquivo corrompido ou formato errado
         raise ErroPlanilha("Não foi possível ler o arquivo. Envie uma planilha .xlsx ou .csv válida.") from exc
-    return planilha.active.iter_rows(values_only=True)
+    return [(aba.title, aba.iter_rows(values_only=True))
+            for aba in planilha.worksheets if aba.sheet_state == "visible"]
 
 
 def _linhas_csv(conteudo):
@@ -88,17 +95,9 @@ def _linhas_csv(conteudo):
     return csv.reader(io.StringIO(texto, newline=""), delimiter=separador)
 
 
-def ler_linhas(arquivo):
-    """Retorna [(numero_da_linha, {coluna: valor_bruto})] a partir de um .xlsx ou .csv."""
-    conteudo = arquivo.read()
-    nome = (getattr(arquivo, "name", "") or "").lower()
-    if conteudo.startswith(b"PK"):  # .xlsx é um arquivo zip
-        linhas = _linhas_xlsx(conteudo)
-    elif nome.endswith(".csv") or not nome.endswith(".xlsx"):
-        linhas = _linhas_csv(conteudo)
-    else:
-        raise ErroPlanilha("Não foi possível ler o arquivo. Envie uma planilha .xlsx ou .csv válida.")
-
+def _ler_aba(linhas, rotulo):
+    """Lê uma aba. Retorna None se ela estiver vazia; erro se faltar coluna obrigatória.
+    `rotulo(numero)` identifica a linha nas mensagens (só o número, ou "aba · número")."""
     cabecalho = None
     resultado = []
     for numero, valores in enumerate(linhas, start=1):
@@ -108,19 +107,49 @@ def ler_linhas(arquivo):
                 continue
             cabecalho = {}
             for indice, titulo in enumerate(valores):
+                # Títulos que não são campos (Nº, Turma, Idade, meses...) são ignorados.
                 canonico = ALIASES.get(_normalizar(titulo)) if titulo is not None else None
                 if canonico and canonico not in cabecalho.values():
                     cabecalho[indice] = canonico
             faltando = [c for c in OBRIGATORIAS if c not in cabecalho.values()]
             if faltando:
-                raise ErroPlanilha("Colunas obrigatórias ausentes: " + ", ".join(faltando) + ".")
+                raise ErroPlanilha(rotulo(None) + "Colunas obrigatórias ausentes: " + ", ".join(faltando) + ".")
             continue
         registro = {coluna: valores[indice] if indice < len(valores) else None
                     for indice, coluna in cabecalho.items()}
         if all(v in (None, "") for v in registro.values()):
             continue
-        resultado.append((numero, registro))
-    if cabecalho is None:
+        resultado.append((rotulo(numero), registro))
+    return None if cabecalho is None else resultado
+
+
+def ler_linhas(arquivo):
+    """Retorna [(linha, {coluna: valor_bruto})] a partir de um .xlsx ou .csv.
+
+    No .xlsx todas as abas são lidas (ex.: uma aba por distrito). Com mais de uma aba
+    preenchida, a linha vira "Aba · número" para dar para achar o erro na planilha."""
+    conteudo = arquivo.read()
+    nome = (getattr(arquivo, "name", "") or "").lower()
+    if conteudo.startswith(b"PK"):  # .xlsx é um arquivo zip
+        abas = _abas_xlsx(conteudo)
+    elif nome.endswith(".csv") or not nome.endswith(".xlsx"):
+        abas = [("", _linhas_csv(conteudo))]
+    else:
+        raise ErroPlanilha("Não foi possível ler o arquivo. Envie uma planilha .xlsx ou .csv válida.")
+
+    if len(abas) == 1:
+        lidas = _ler_aba(abas[0][1], lambda n: n if n is not None else "")
+        if lidas is None:
+            raise ErroPlanilha("A planilha está vazia.")
+        return lidas
+
+    resultado, alguma = [], False
+    for titulo, linhas in abas:
+        lidas = _ler_aba(linhas, lambda n, t=titulo: f"{t} · {n}" if n is not None else f"Aba {t}: ")
+        if lidas is not None:
+            alguma = True
+            resultado.extend(lidas)
+    if not alguma:
         raise ErroPlanilha("A planilha está vazia.")
     return resultado
 
@@ -173,10 +202,35 @@ def gerar_xlsx(titulo, cabecalhos, linhas):
     return saida.getvalue()
 
 
+COLUNAS_MODELO = [  # (título, largura) — mesmo formato da lista oficial
+    ("NOME", 44), ("RM", 16), ("CÓDIGO VINCULAR", 18), ("DATA NASC.", 14),
+    ("IDADE", 9), ("RESPONSÁVEL", 50), ("TELEFONE", 24),
+]
+
+
 def modelo_importacao_criancas():
-    cabecalhos = ["nome", "data_nascimento", "codigo_v", "responsavel", "telefone", "codigo_rm", "distrito"]
+    planilha = Workbook()
+    aba = planilha.active
+    aba.title = "D1"
+    aba.append([titulo for titulo, _ in COLUNAS_MODELO])
     exemplos = [
-        ["Maria da Silva", dt.date(2016, 5, 20), "V0001", "Ana da Silva", "88999999999", "", ""],
-        ["João Souza (sem código: o sistema gera)", dt.date(2017, 3, 8), "", "Rita Souza", "88988888888", "", ""],
+        ["MARIA DA SILVA", "2024000001", "V0001", dt.date(2016, 5, 20), "ANA DA SILVA", "88999999999"],
+        ["JOÃO SOUZA (SEM CÓDIGO: O SISTEMA GERA)", "", "", dt.date(2017, 3, 8), "RITA SOUZA",
+         "988888888/ 997777777"],
     ]
-    return gerar_xlsx("criancas", cabecalhos, exemplos)
+    for numero, (nome, rm, codigo, nascimento, responsavel, telefone) in enumerate(exemplos, start=2):
+        # IDADE é só para conferência (calculada pelo Excel); a importação a ignora.
+        aba.append([nome, rm, codigo, nascimento, f"=INT((TODAY()-D{numero})/365.26)", responsavel, telefone])
+        aba.cell(numero, 4).number_format = "DD/MM/YYYY"
+
+    destaque = PatternFill("solid", fgColor="FDE68A")
+    for indice, (_, largura) in enumerate(COLUNAS_MODELO, start=1):
+        celula = aba.cell(1, indice)
+        celula.font = Font(bold=True)
+        celula.fill = destaque
+        celula.alignment = Alignment(horizontal="center", vertical="center")
+        aba.column_dimensions[celula.column_letter].width = largura
+    aba.freeze_panes = "A2"
+    saida = io.BytesIO()
+    planilha.save(saida)
+    return saida.getvalue()
