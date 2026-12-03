@@ -112,7 +112,7 @@ export default function FormCrianca({ crianca, aoFechar, aoSalvar }: Props) {
 
   async function salvar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    const problemas = validarForm(form, hojeISO());
+    const problemas = validarForm(form, hojeISO(), editando);
     if (Object.keys(problemas).length > 0) {
       setErros(problemas);
       return;
@@ -233,7 +233,7 @@ export default function FormCrianca({ crianca, aoFechar, aoSalvar }: Props) {
                 />
               </Campo>
             </div>
-            <Campo rotulo="Data de nascimento" erro={erros.data_nascimento} obrigatorio>
+            <Campo rotulo="Data de nascimento" erro={erros.data_nascimento} obrigatorio={!editando}>
               <input
                 type="date"
                 className={CAMPO_CSS}
@@ -259,14 +259,14 @@ export default function FormCrianca({ crianca, aoFechar, aoSalvar }: Props) {
                 onChange={(e) => alterar("codigo_v", e.target.value)}
               />
             </Campo>
-            <Campo rotulo="Responsável" erro={erros.responsavel} obrigatorio>
+            <Campo rotulo="Responsável" erro={erros.responsavel} obrigatorio={!editando}>
               <input
                 className={CAMPO_CSS}
                 value={form.responsavel}
                 onChange={(e) => alterar("responsavel", e.target.value)}
               />
             </Campo>
-            <Campo rotulo="Telefone" erro={erros.telefone} obrigatorio>
+            <Campo rotulo="Telefone" erro={erros.telefone} obrigatorio={!editando}>
               <input
                 type="tel"
                 inputMode="tel"

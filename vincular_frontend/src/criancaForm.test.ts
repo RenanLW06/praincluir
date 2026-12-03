@@ -21,6 +21,21 @@ test("formulário vazio aponta os obrigatórios", () => {
   );
 });
 
+test("na edição só o nome é obrigatório (crianças importadas podem estar incompletas)", () => {
+  const importada: Crianca = {
+    ...MARIA, data_nascimento: null, idade: null, responsavel: null, telefone: "988",
+  };
+  const form = formDe(importada);
+  assert.deepEqual(validarForm(form, HOJE, true), {});
+  assert.deepEqual(Object.keys(validarForm({ ...form, nome: " " }, HOJE, true)), ["nome"]);
+});
+
+test("na edição, apagar um campo opcional envia null", () => {
+  assert.deepEqual(camposAlterados({ ...formDe(MARIA), telefone: " ", data_nascimento: "" }, MARIA), {
+    data_nascimento: null, telefone: null,
+  });
+});
+
 test("nascimento no futuro e telefone curto são recusados", () => {
   const form = { ...formDe(MARIA), data_nascimento: "2027-01-01", telefone: "123" };
   const erros = validarForm(form, HOJE);

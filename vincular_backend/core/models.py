@@ -56,10 +56,11 @@ class Usuario(AbstractBaseUser):
 
 class Crianca(models.Model):
     nome = models.CharField(max_length=255)
-    data_nascimento = models.DateField()
+    # Só o nome é obrigatório: a importação aceita planilhas incompletas.
+    data_nascimento = models.DateField(null=True, blank=True)
     codigo_v = models.CharField(max_length=50, unique=True)  # único e permanente
-    responsavel = models.CharField(max_length=255)
-    telefone = models.CharField(max_length=30)
+    responsavel = models.CharField(max_length=255, null=True, blank=True)
+    telefone = models.CharField(max_length=30, null=True, blank=True)
     codigo_rm = models.CharField(max_length=50, null=True, blank=True)
     foto = models.ImageField(upload_to="criancas/", null=True, blank=True)
     distrito = models.CharField(max_length=100, null=True, blank=True)

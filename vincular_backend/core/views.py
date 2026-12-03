@@ -342,25 +342,37 @@ def _chave_pessoa(nome, nascimento):
 
 def _semelhantes_sem_codigo(registros):
     """Para linhas sem Código V: avisa se já existe alguém com o mesmo nome e nascimento
-    (no cadastro ou em outra linha da planilha), pois pode ser a mesma criança."""
+    (no cadastro ou em outra linha da planilha), pois pode ser a mesma criança.
+    Sem data de nascimento na linha, compara só pelo nome."""
     sem_codigo = [r for r in registros if not r["codigo_v"]]
     if not sem_codigo:
         return {}
-    cadastradas = {}
-    for c in Crianca.objects.filter(data_nascimento__in={r["data_nascimento"] for r in sem_codigo}):
-        cadastradas.setdefault(_chave_pessoa(c.nome, c.data_nascimento), c.codigo_v)
+    nomes = {_chave_pessoa(r["nome"], None)[0] for r in sem_codigo}
+    cadastradas, por_nome = {}, {}
+    filtro = Q()
+    for primeiro in {n.split(" ")[0] for n in nomes if n}:
+        filtro |= Q(nome__istartswith=primeiro)
+    for c in Crianca.objects.filter(filtro).only("nome", "data_nascimento", "codigo_v"):
+        chave = _chave_pessoa(c.nome, c.data_nascimento)
+        if chave[0] in nomes:
+            cadastradas.setdefault(chave, c.codigo_v)
+            por_nome.setdefault(chave[0], c.codigo_v)
     avisos, vistas = {}, {}
     for r in sem_codigo:
         chave = _chave_pessoa(r["nome"], r["data_nascimento"])
-        if chave in cadastradas:
+        codigo = cadastradas.get(chave) if r["data_nascimento"] else por_nome.get(chave[0])
+        anterior = vistas.get(chave) if r["data_nascimento"] else vistas.get(chave[0])
+        criterio = "nome e nascimento" if r["data_nascimento"] else "nome"
+        if codigo:
             avisos[r["linha"]] = (
-                f"Já existe uma criança com este nome e nascimento (Código V {cadastradas[chave]}). "
+                f"Já existe uma criança com este {criterio} (Código V {codigo}). "
                 "Se for a mesma, preencha o Código V na planilha para atualizar em vez de duplicar."
             )
-        elif chave in vistas:
-            avisos[r["linha"]] = f"Mesmo nome e nascimento da linha {vistas[chave]}: confira se não é repetida."
+        elif anterior is not None:
+            avisos[r["linha"]] = f"Mesmo {criterio} da linha {anterior}: confira se não é repetida."
         else:
-            vistas[chave] = r["linha"]
+            vistas.setdefault(chave, r["linha"])
+            vistas.setdefault(chave[0], r["linha"])
     return avisos
 
 
@@ -370,9 +382,10 @@ CAMPOS_ATUALIZAVEIS = ["nome", "data_nascimento", "responsavel", "telefone", "co
 class ImportacaoCriancasView(ContextoAuditoriaMixin, APIView):
     """POST multipart com o campo `arquivo` (.xlsx ou .csv).
 
-    Sem `?confirmar=1` apenas simula e devolve a prévia. Com `?confirmar=1` grava tudo
-    ou nada. A chave é o Código V: existente é atualizado, novo é criado; sem Código V, a
-    criança é criada e o banco gera o código. Células vazias não apagam dados já cadastrados.
+    Sem `?confirmar=1` apenas simula e devolve a prévia. Com `?confirmar=1` grava.
+    Só o nome é obrigatório: linhas sem nome ou com Código V repetido ficam de fora
+    (`ignoradas`) e o resto é importado. A chave é o Código V: existente é atualizado, novo
+    é criado; sem Código V, o banco gera o código. Células vazias não apagam dados já cadastrados.
     """
 
     permission_classes = [EhAdministrador]
@@ -389,7 +402,7 @@ class ImportacaoCriancasView(ContextoAuditoriaMixin, APIView):
         except planilhas.ErroPlanilha as exc:
             return Response({"detail": str(exc)}, status=400)
 
-        registros, erros = planilhas.validar_linhas(linhas, hoje=timezone.localdate())
+        registros, ignoradas = planilhas.validar_linhas(linhas, hoje=timezone.localdate())
         existentes = {
             c.codigo_v: c
             for c in Crianca.objects.filter(codigo_v__in=[r["codigo_v"] for r in registros if r["codigo_v"]])
@@ -398,13 +411,16 @@ class ImportacaoCriancasView(ContextoAuditoriaMixin, APIView):
         novas, atualizar, sem_alteracao, detalhes, detalhes_novas = [], [], 0, [], []
         for r in registros:
             atual = existentes.get(r["codigo_v"]) if r["codigo_v"] else None
-            item = {"linha": r["linha"], "codigo_v": r["codigo_v"], "nome": r["nome"]}
+            avisos = list(r["avisos"])
+            if r["linha"] in semelhantes:
+                avisos.append(semelhantes[r["linha"]])
+            item = {"linha": r["linha"], "codigo_v": r["codigo_v"], "nome": r["nome"],
+                    **({"aviso": " ".join(avisos)} if avisos else {})}
             if atual is None:
                 # Sem Código V, o banco gera o próximo ao gravar.
                 dados = {c: r[c] for c in CAMPOS_ATUALIZAVEIS}
                 novas.append(Crianca(**dados, codigo_v=r["codigo_v"] or ""))
-                aviso = semelhantes.get(r["linha"])
-                detalhes.append({**item, "acao": "nova", "alteracoes": {}, **({"aviso": aviso} if aviso else {})})
+                detalhes.append({**item, "acao": "nova", "alteracoes": {}})
                 detalhes_novas.append(detalhes[-1])
                 continue
             alteracoes = {}
@@ -425,7 +441,7 @@ class ImportacaoCriancasView(ContextoAuditoriaMixin, APIView):
 
         confirmar = request.query_params.get("confirmar") in ("1", "true", "sim")
         aplicado = False
-        if confirmar and not erros:
+        if confirmar:
             Crianca.objects.bulk_create(novas, batch_size=500)
             # Mostra o Código V que o banco gerou para cada criança nova.
             gerados = dict(Crianca.objects.filter(pk__in=[c.pk for c in novas]).values_list("pk", "codigo_v"))
@@ -440,12 +456,12 @@ class ImportacaoCriancasView(ContextoAuditoriaMixin, APIView):
             "novas": len(novas),
             "atualizadas": len(atualizar),
             "sem_alteracao": sem_alteracao,
-            "erros": erros,
+            "ignoradas": ignoradas,
             "linhas": detalhes,
             "avisos": sum(1 for d in detalhes if d.get("aviso")),
+            "semelhantes": len(semelhantes),
             "mensagem": (
                 "Importação concluída." if aplicado
-                else "Corrija os erros e envie de novo." if erros
                 else "Prévia: nada foi gravado. Envie com ?confirmar=1 para aplicar."
             ),
         })

@@ -28,8 +28,11 @@ export const ROTULOS_CAMPOS: Record<string, string> = {
 };
 
 // O Código V não é obrigatório: em branco, o sistema gera o próximo (V0001, V0002...).
-const OBRIGATORIOS: CampoForm[] = ["nome", "data_nascimento", "responsavel", "telefone"];
-const OPCIONAIS: CampoForm[] = ["codigo_rm", "distrito"];
+// No cadastro manual pedimos os dados principais; na edição só o nome, porque crianças
+// vindas da importação podem estar incompletas.
+export const OBRIGATORIOS_CADASTRO: CampoForm[] = ["nome", "data_nascimento", "responsavel", "telefone"];
+export const OBRIGATORIOS_EDICAO: CampoForm[] = ["nome"];
+const OPCIONAIS: CampoForm[] = ["data_nascimento", "responsavel", "telefone", "codigo_rm", "distrito"];
 const TEXTOS: CampoForm[] = ["nome", "data_nascimento", "codigo_v", "responsavel", "telefone", "codigo_rm", "distrito"];
 
 export function formVazio(): FormCrianca {
@@ -42,9 +45,9 @@ export function formVazio(): FormCrianca {
 export function formDe(c: Crianca): FormCrianca {
   return {
     nome: c.nome,
-    data_nascimento: c.data_nascimento,
+    data_nascimento: c.data_nascimento ?? "",
     codigo_v: c.codigo_v,
-    responsavel: c.responsavel,
+    responsavel: c.responsavel ?? "",
     telefone: c.telefone ?? "",
     codigo_rm: c.codigo_rm ?? "",
     distrito: c.distrito ?? "",
@@ -53,9 +56,9 @@ export function formDe(c: Crianca): FormCrianca {
 }
 
 /** Confere o formulário antes de enviar. `hoje` em AAAA-MM-DD. */
-export function validarForm(form: FormCrianca, hoje: string): ErrosForm {
+export function validarForm(form: FormCrianca, hoje: string, editando = false): ErrosForm {
   const erros: ErrosForm = {};
-  for (const campo of OBRIGATORIOS) {
+  for (const campo of editando ? OBRIGATORIOS_EDICAO : OBRIGATORIOS_CADASTRO) {
     if (String(form[campo]).trim() === "") erros[campo] = "Campo obrigatório.";
   }
   const data = form.data_nascimento;
@@ -65,7 +68,8 @@ export function validarForm(form: FormCrianca, hoje: string): ErrosForm {
     erros.data_nascimento = "A data de nascimento não pode estar no futuro.";
   }
   const digitos = form.telefone.replace(/\D/g, "");
-  if (form.telefone.trim() !== "" && digitos.length < 8) {
+  // Na edição não barra telefones curtos que vieram da planilha.
+  if (!editando && form.telefone.trim() !== "" && digitos.length < 8) {
     erros.telefone = "Informe um telefone com DDD.";
   }
   return erros;

@@ -86,11 +86,11 @@ export interface ResumoOperacao {
 export interface Crianca {
   id: number;
   nome: string;
-  data_nascimento: string; // AAAA-MM-DD
-  idade: number;
+  data_nascimento: string | null; // AAAA-MM-DD (pode faltar em crianças importadas)
+  idade: number | null;
   codigo_v: string;
-  responsavel: string;
-  telefone?: string; // só chega para o administrador
+  responsavel: string | null;
+  telefone?: string | null; // só chega para o administrador
   codigo_rm: string | null;
   foto: string | null; // URL
   distrito: string | null;
@@ -116,9 +116,12 @@ export interface ResultadoImportacao {
   novas: number;
   atualizadas: number;
   sem_alteracao: number;
-  erros: { linha: number | string; erro: string }[];
+  /** Linhas que ficaram de fora (sem nome ou Código V repetido); o resto é importado. */
+  ignoradas: { linha: number | string; motivo: string }[];
   linhas: LinhaImportacao[];
   avisos?: number;
+  /** Linhas sem Código V com nome e nascimento iguais aos de alguém. */
+  semelhantes?: number;
   mensagem: string;
 }
 
