@@ -18,6 +18,7 @@ const SITUACAO: Record<string, string> = {
   presente: "Presente",
   ausente: "Ausente",
   ausente_justificada: "Ausente justificada",
+  atrasado: "Atrasado",
 };
 
 type Valores = Record<string, unknown>;

@@ -3,6 +3,7 @@ import type {
   Crianca, DiaTurma, Matricula, Pagina, RegistroAuditoria, ResultadoImportacao, ResultadoMatriculas,
   PaginaDiario, PresencasDaCrianca, RegistroCrianca, ResumoOperacao, TipoRegistro, Sala, Sessao, Situacao, Turma, UsuarioResumo, Acesso, DadosAcesso,
 } from "./tipos.ts";
+import type { Relatorio } from "./relatorios.ts";
 
 // Em desenvolvimento, "/api" é repassado ao Django pelo Vite (veja vite.config.ts).
 // Em produção, defina VITE_API_URL com o endereço completo da API.
@@ -256,7 +257,8 @@ export const api = {
       contar("/criancas/?ativo=true&page_size=1"),
       contar("/salas/?ativa=true&page_size=1"),
       contar("/turmas/?page_size=1"),
-      contar(`/presencas/?data=${hoje}&situacao=presente&page_size=1`),
+      // Presentes no dia: presente, atrasado e falta justificada contam.
+      contar(`/presencas/?data=${hoje}&situacao__in=presente,atrasado,ausente_justificada&page_size=1`),
     ]);
     return { criancas, salas, turmas, presencasHoje };
   },
@@ -354,6 +356,13 @@ export const api = {
 
   excluirDiario(id: number): Promise<null> {
     return requisicao<null>(`/diarios/${id}/`, { metodo: "DELETE" });
+  },
+
+  relatorioPresencas(f: { de: string; ate: string; sala: number | null; horario: string; agrupar: string }): Promise<Relatorio> {
+    const q = new URLSearchParams({ de: f.de, ate: f.ate, agrupar: f.agrupar });
+    if (f.sala) q.set("sala", String(f.sala));
+    if (f.horario) q.set("horario", f.horario);
+    return requisicao<Relatorio>(`/relatorios/presencas/?${q}`);
   },
 
   excluirTurma(turmaId: number): Promise<null> {

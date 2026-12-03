@@ -52,6 +52,7 @@ O monitor é ligado às turmas pela sala (`sala.profissional`).
 | `/api/criancas/{id}/presencas/` | **POST** (só administrador) `{"data": "...", "turma": 1, "situacao": "ausente_justificada", "justificativa": "..."}` marca uma aula da criança; sem `turma`, marca todas as aulas dela na data |
 | `/api/criancas/?search=...&com_salas=1` | lista de crianças com o campo `salas` ("Quarta · D1 · Judô"), para distinguir nomes iguais |
 | `/api/presencas/` | consulta de presenças (monitor: só das salas dele); criar, editar e excluir é só do administrador |
+| `GET /api/relatorios/presencas/?de=&ate=&sala=&horario=D1&agrupar=dia\|semana\|mes` | (só administrador) painel de presenças: totais e taxa, comparação com o período anterior de mesmo tamanho, série no tempo, por sala, por horário, por dia da semana, mapa sala × dia e crianças que mais faltaram. Sem datas: últimos 30 dias; no máximo 2 anos |
 | `/api/ocorrencias/?crianca=&tipo=` | registros da criança: `tipo` = `evolucao` ou `ocorrido`, `data` (dia do fato, não pode ser futura), `texto`. Monitor e administrador escrevem; quem escreveu (ou o administrador) edita; só o administrador exclui |
 | `/api/diarios/?sala=&data=` | diário das salas: uma página por sala e dia (`sala`, `data`, `texto`). O monitor lê e escreve só nas salas dele; o administrador, em todas; só o administrador exclui |
 | `/api/auditoria/` | log somente leitura (admin). Filtros: `tabela`, `tabela__in=a,b`, `registro_id`, `usuario_id`, `acao`, `crianca=<id>` (tudo ligado à criança), `de`/`ate` (AAAA-MM-DD, horário local). Cada item traz `usuario_nome`, `crianca_id`, `crianca_nome` e `sala_nome` |
@@ -61,7 +62,8 @@ O monitor é ligado às turmas pela sala (`sala.profissional`).
 | `GET /api/exportacao/criancas/` | exporta o cadastro (admin) |
 | `GET /api/exportacao/presencas/?inicio=&fim=` | exporta a frequência do período |
 
-Situações de presença: `presente`, `ausente`, `ausente_justificada` (justificativa obrigatória só nesta).
+Situações de presença: `presente`, `atrasado`, `ausente`, `ausente_justificada` (justificativa obrigatória só nesta).
+**Contam como presença** (frequência, "presenças hoje" e relatórios): presente, atrasado e falta justificada.
 
 ## Importação
 

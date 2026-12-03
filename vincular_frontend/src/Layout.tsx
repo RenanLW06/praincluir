@@ -164,7 +164,7 @@ export default function Layout({ usuario, pagina, aoNavegar, aoSair, children }:
           </nav>
         </aside>
         <main className="min-w-0 flex-1 px-4 py-6 md:px-10 md:py-8">
-          <div className="mx-auto max-w-5xl">{children}</div>
+          <div className={`mx-auto ${pagina === "relatorios" ? "max-w-7xl" : "max-w-5xl"}`}>{children}</div>
         </main>
       </div>
     </div>

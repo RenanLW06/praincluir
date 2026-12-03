@@ -30,6 +30,7 @@ Se o PowerShell reclamar de "execução de scripts desabilitada" ao rodar o `npm
 |---|---|---|
 | Visão geral | Administrador | Total de crianças, salas ativas, turmas, presenças de hoje, acesso rápido e atividade recente (vem da auditoria) |
 | Presença | Administrador | Presença pela criança, na entrada: busca pelo nome, salas, aulas do dia e frequência |
+| Relatórios | Administrador | Painel de presenças por dia, semana ou mês; geral, por sala e por horário (D1/D2), com gráficos, mapa de calor e crianças que mais faltaram |
 | Registros das crianças | Administrador e monitor | Botão **Registros** na lista de crianças: ocorridos e evoluções em linha do tempo |
 | Diário das salas | Administrador e monitor | Uma página por dia contando como foi a sala (também na tela de Salas, aba **Diário da sala**) |
 | Crianças | Administrador (edita) e monitor (só consulta as crianças das suas turmas, sem telefone) | Lista, busca, filtros, cadastro, edição com foto, desligar/reativar e exportação |
@@ -143,7 +144,7 @@ ele só vê as crianças das salas dele.
 - Aparecem as **salas** da criança, as **aulas do dia** e a **frequência** do ano (porcentagem, presenças, faltas,
   justificadas e o histórico por mês).
 - **Presente em todas as aulas de hoje** marca D1 e D2 de uma vez; o cursor volta para a busca, pronto para a próxima criança.
-- Cada aula também pode ser marcada sozinha: **Presente** e **Faltou** gravam na hora; **Justificada** pede o motivo.
+- Cada aula também pode ser marcada sozinha: **Presente**, **Atrasado** e **Faltou** gravam na hora; **Justificada** pede o motivo. Presente, atrasado e justificada contam como presença.
 - A tela abre em hoje, se a criança tem aula; senão, na última aula (ou na próxima, se a matrícula ainda não tinha começado).
   As setas ‹ › pulam direto para a aula anterior ou a próxima; clicar numa linha do histórico abre aquele dia para corrigir.
 - Se a sessão expirar, a tela volta ao login. A sessão fica no `sessionStorage` (some ao fechar a aba).
@@ -181,4 +182,5 @@ e inclua o endereço do front em `DJANGO_CORS_ORIGINS` no backend.
 | `src/tema.ts` | Tema claro/escuro (escolha salva e preferência do sistema) |
 | `src/calendario.ts` | Dias da semana, horários D1/D2 e turmas de cada dia |
 | `src/presencaCrianca.ts` | Datas de aula da criança e histórico por mês |
+| `src/TelaRelatorios.tsx`, `src/Graficos.tsx`, `src/relatorios.ts` | Painel de relatórios: filtros, indicadores e gráficos em SVG (cores em `index.css`, `--serie-*` e `--seq-*`, testadas para daltonismo e tema escuro) |
 | `src/erros.ts` | Converte erros do backend em frases |

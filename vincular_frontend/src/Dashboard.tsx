@@ -10,7 +10,7 @@ import { MENU } from "./menu.ts";
 import type { NomeIcone, Pagina } from "./menu.ts";
 import type { ResumoOperacao } from "./tipos.ts";
 
-const ATALHOS: Pagina[] = ["criancas", "presenca", "salas", "importacao"];
+const ATALHOS: Pagina[] = ["criancas", "presenca", "relatorios", "salas"];
 
 interface CartaoProps {
   rotulo: string;

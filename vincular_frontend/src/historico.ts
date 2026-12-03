@@ -134,7 +134,7 @@ const ROTULOS: Record<string, string> = {
 const OCULTOS = new Set(["id", "criado_em", "atualizado_em", "registrado_em", "criada_em", "password", "last_login"]);
 
 const VALORES: Record<string, Record<string, string>> = {
-  situacao: { presente: "Presente", ausente: "Ausente", ausente_justificada: "Ausente justificada" },
+  situacao: { presente: "Presente", atrasado: "Atrasado", ausente: "Ausente", ausente_justificada: "Ausente justificada" },
   perfil: { administrador: "Administrador", monitor: "Monitor" },
   tempo: { 1: "1º tempo", 2: "2º tempo" },
 };

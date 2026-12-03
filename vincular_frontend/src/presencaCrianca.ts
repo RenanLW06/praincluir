@@ -45,6 +45,7 @@ export function agruparPorMes(historico: RegistroPresenca[]): { mes: string; reg
 
 export const ROTULO_SITUACAO: Record<Situacao, string> = {
   presente: "Presente",
+  atrasado: "Atrasado",
   ausente: "Faltou",
   ausente_justificada: "Falta justificada",
 };

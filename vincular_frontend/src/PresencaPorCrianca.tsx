@@ -14,14 +14,16 @@ const ESPERA_BUSCA_MS = 300;
 
 const COR_SITUACAO: Record<Situacao, string> = {
   presente: "bg-green-100 text-green-800",
+  atrasado: "bg-amber-100 text-amber-800",
   ausente: "bg-red-100 text-red-700",
-  ausente_justificada: "bg-amber-100 text-amber-800",
+  ausente_justificada: "bg-blue-100 text-blue-800",
 };
 
 const BOTOES: { valor: Situacao; rotulo: string; ativo: string }[] = [
   { valor: "presente", rotulo: "Presente", ativo: "border-green-600 bg-green-600 text-white" },
+  { valor: "atrasado", rotulo: "Atrasado", ativo: "border-amber-500 bg-amber-500 text-white" },
   { valor: "ausente", rotulo: "Faltou", ativo: "border-red-600 bg-red-600 text-white" },
-  { valor: "ausente_justificada", rotulo: "Justificada", ativo: "border-amber-500 bg-amber-500 text-white" },
+  { valor: "ausente_justificada", rotulo: "Justificada", ativo: "border-blue-600 bg-blue-600 text-white" },
 ];
 
 function rotuloHorario(horario: string): string {
@@ -178,7 +180,7 @@ function CartaoAula({ aula, salvando, aoMarcar }: {
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2" role="group" aria-label={`Presença em ${aula.sala}`}>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label={`Presença em ${aula.sala}`}>
         {BOTOES.map((b) => {
           const ativo = justificando ? b.valor === "ausente_justificada" : aula.situacao === b.valor;
           return (
@@ -214,13 +216,13 @@ function CartaoAula({ aula, salvando, aoMarcar }: {
             rows={2}
             placeholder="Motivo da falta (obrigatório)"
             aria-label={`Motivo da falta em ${aula.sala}`}
-            className="min-w-0 flex-1 rounded-xl border border-stone-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200"
+            className="min-w-0 flex-1 rounded-xl border border-stone-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
           />
           <button
             type="button"
             disabled={salvando || !motivo.trim() || (aula.situacao === "ausente_justificada" && motivo.trim() === aula.justificativa)}
             onClick={() => aoMarcar("ausente_justificada", motivo.trim())}
-            className="rounded-xl bg-amber-500 px-4 py-2 text-sm font-bold text-white hover:bg-amber-600 disabled:opacity-50"
+            className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50"
           >
             Salvar justificativa
           </button>
@@ -474,7 +476,7 @@ export default function PresencaPorCrianca() {
               </div>
 
               {r && (
-                <div className="mb-4 grid grid-cols-4 gap-2 text-center">
+                <div className="mb-4 grid grid-cols-5 gap-1.5 text-center">
                   <div className="rounded-xl bg-marca-50 p-2">
                     <p className="text-xl font-extrabold text-marca-700">{r.frequencia === null ? "–" : `${r.frequencia}%`}</p>
                     <p className="text-[11px] text-stone-600">frequência</p>
@@ -483,12 +485,16 @@ export default function PresencaPorCrianca() {
                     <p className="text-xl font-extrabold text-green-700">{r.presente}</p>
                     <p className="text-[11px] text-stone-600">presenças</p>
                   </div>
+                  <div className="rounded-xl bg-amber-50 p-2">
+                    <p className="text-xl font-extrabold text-amber-700">{r.atrasado}</p>
+                    <p className="text-[11px] text-stone-600">atrasos</p>
+                  </div>
                   <div className="rounded-xl bg-red-50 p-2">
                     <p className="text-xl font-extrabold text-red-700">{r.ausente}</p>
                     <p className="text-[11px] text-stone-600">faltas</p>
                   </div>
-                  <div className="rounded-xl bg-amber-50 p-2">
-                    <p className="text-xl font-extrabold text-amber-700">{r.ausente_justificada}</p>
+                  <div className="rounded-xl bg-blue-50 p-2">
+                    <p className="text-xl font-extrabold text-blue-700">{r.ausente_justificada}</p>
                     <p className="text-[11px] text-stone-600">justificadas</p>
                   </div>
                 </div>

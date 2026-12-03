@@ -40,8 +40,20 @@ class PresencaDaCriancaTests(BaseApi):
         self.assertEqual([a["situacao"] for a in dados["aulas"]], ["presente", "ausente_justificada"])
         self.assertEqual(dados["aulas"][1]["justificativa"], "Consulta médica")
         self.assertEqual([h["data"] for h in dados["historico"]], [SEGUNDA_SEGUINTE, SEGUNDA, SEGUNDA])
-        self.assertEqual(dados["resumo"], {"aulas": 3, "presente": 1, "ausente": 1,
-                                           "ausente_justificada": 1, "frequencia": 33})
+        # Presente e justificada contam como presença: 2 de 3.
+        self.assertEqual(dados["resumo"], {"aulas": 3, "presente": 1, "atrasado": 0, "ausente": 1,
+                                           "ausente_justificada": 1, "frequencia": 67})
+
+    def test_atrasado_conta_como_presenca(self):
+        self.assertEqual(self.marcar(self.admin_api, self.a_d1, "atrasado").status_code, 200)
+        self.marcar(self.admin_api, self.a_d2, "ausente")
+        dados = self.admin_api.get(f"{self.url()}?data={SEGUNDA}").json()
+        self.assertEqual([a["situacao"] for a in dados["aulas"]], ["atrasado", "ausente"])
+        self.assertEqual((dados["resumo"]["atrasado"], dados["resumo"]["frequencia"]), (1, 50))
+        # Atrasado não leva justificativa.
+        r = self.marcar(self.admin_api, self.a_d1, "atrasado", justificativa="trânsito")
+        self.assertEqual(r.status_code, 200)
+        self.assertIsNone(r.json()["aulas"][0]["justificativa"])
 
     def test_regras_da_marcacao(self):
         r = self.marcar(self.admin_api, self.a_d1, "presente", data=TERCA)
