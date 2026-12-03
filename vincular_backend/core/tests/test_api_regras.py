@@ -40,7 +40,7 @@ class BaseApi(TestCase):
             login="monitor1", password="senha-monitor-123", nome="Monitor", perfil="monitor")
         self.sala = Sala.objects.create(nome="Sala Teste", profissional=self.monitor)
         self.outra_sala = Sala.objects.create(nome="Outra Sala")
-        self.a_d1_t1 = self.turma(self.sala, "A", "D1", 1)
+        self.a_d1 = self.turma(self.sala, "A", "D1")
         self.admin_api = self.cliente(self.admin)
         self.monitor_api = self.cliente(self.monitor)
 
@@ -52,8 +52,8 @@ class BaseApi(TestCase):
         return api
 
     @staticmethod
-    def turma(sala, letra, horario, tempo):
-        return Turma.objects.create(sala=sala, letra_id=letra, horario=horario, tempo=tempo, ano=2026)
+    def turma(sala, letra, horario):
+        return Turma.objects.create(sala=sala, letra_id=letra, horario=horario, ano=2026)
 
     @staticmethod
     def crianca(numero):
@@ -92,7 +92,7 @@ class CadastroTests(BaseApi):
 
     def test_monitor_nao_ve_telefone_e_so_ve_suas_criancas(self):
         dele, de_fora = self.crianca(1), self.crianca(2)
-        self.matricular(dele, self.a_d1_t1)
+        self.matricular(dele, self.a_d1)
         resposta = self.monitor_api.get("/api/criancas/")
         self.assertEqual(resposta.status_code, 200)
         itens = resposta.json()["results"]
@@ -127,7 +127,7 @@ class CadastroTests(BaseApi):
 
     def test_monitor_nao_edita_crianca(self):
         c = self.crianca(1)
-        self.matricular(c, self.a_d1_t1)
+        self.matricular(c, self.a_d1)
         resposta = self.monitor_api.patch(f"/api/criancas/{c.pk}/", {"nome": "X"}, format="json")
         self.assertEqual(resposta.status_code, 403)
 
@@ -160,38 +160,39 @@ class CadastroTests(BaseApi):
 class MatriculaTests(BaseApi):
     def test_capacidade_de_seis(self):
         for n in range(1, 7):
-            self.matricular(self.crianca(n), self.a_d1_t1)
+            self.matricular(self.crianca(n), self.a_d1)
         setima = self.crianca(7)
-        resposta = self.matricular_api(setima, self.a_d1_t1)
+        resposta = self.matricular_api(setima, self.a_d1)
         self.assertEqual(resposta.status_code, 400)
         self.assertIn("Turma lotada", str(resposta.json()))
 
-    def test_todas_as_atividades_no_mesmo_horario(self):
+    def test_duas_atividades_no_dia_uma_em_d1_e_outra_em_d2(self):
+        # D1 é o 1º tempo e D2 o 2º: a criança pode fazer uma atividade em cada.
         c = self.crianca(1)
-        self.matricular(c, self.a_d1_t1)
-        a_d2_t1 = self.turma(self.sala, "A", "D2", 1)
-        resposta = self.matricular_api(c, a_d2_t1)
+        self.matricular(c, self.a_d1)
+        a_d2 = self.turma(self.outra_sala, "A", "D2")
+        self.assertEqual(self.matricular_api(c, a_d2).status_code, 201)
+
+    def test_uma_atividade_por_tempo(self):
+        c = self.crianca(1)
+        self.matricular(c, self.a_d1)
+        outra_a_d1 = self.turma(self.outra_sala, "A", "D1")
+        resposta = self.matricular_api(c, outra_a_d1)
         self.assertEqual(resposta.status_code, 400)
-        self.assertIn("D1/D2", str(resposta.json()))
+        self.assertIn("neste tempo (D1)", str(resposta.json()))
 
     def test_todas_as_atividades_no_mesmo_dia(self):
         c = self.crianca(1)
-        self.matricular(c, self.a_d1_t1)
-        b_d1_t2 = self.turma(self.sala, "B", "D1", 2)
-        resposta = self.matricular_api(c, b_d1_t2)
+        self.matricular(c, self.a_d1)
+        b_d2 = self.turma(self.sala, "B", "D2")
+        resposta = self.matricular_api(c, b_d2)
         self.assertEqual(resposta.status_code, 400)
         self.assertIn("outro dia da semana", str(resposta.json()))
 
-    def test_duas_atividades_no_dia_uma_em_cada_tempo(self):
-        c = self.crianca(1)
-        self.matricular(c, self.a_d1_t1)
-        a_d1_t2 = self.turma(self.outra_sala, "A", "D1", 2)
-        self.assertEqual(self.matricular_api(c, a_d1_t2).status_code, 201)
-        # um segundo candidato ao mesmo tempo 1 não pode
-        outra_a_d1_t1 = self.turma(self.outra_sala, "A", "D1", 1)
-        resposta = self.matricular_api(c, outra_a_d1_t1)
+    def test_turma_unica_por_sala_dia_e_horario(self):
+        resposta = self.admin_api.post("/api/turmas/", {
+            "sala": self.sala.pk, "letra": "A", "horario": "D1", "ano": 2026, "capacidade": 6}, format="json")
         self.assertEqual(resposta.status_code, 400)
-        self.assertIn("neste tempo", str(resposta.json()))
 
 
 class SalaTurmaTests(BaseApi):
@@ -208,8 +209,8 @@ class SalaTurmaTests(BaseApi):
 
     def test_turma_so_muda_capacidade_e_nao_abaixo_das_matriculas(self):
         for numero in range(3):
-            self.matricular(self.crianca(numero), self.a_d1_t1)
-        url = f"/api/turmas/{self.a_d1_t1.pk}/"
+            self.matricular(self.crianca(numero), self.a_d1)
+        url = f"/api/turmas/{self.a_d1.pk}/"
         self.assertEqual(self.admin_api.patch(url, {"horario": "D2"}, format="json").status_code, 400)
         self.assertEqual(self.admin_api.patch(url, {"capacidade": 2}, format="json").status_code, 400)
         resposta = self.admin_api.patch(url, {"capacidade": 8}, format="json")
@@ -217,47 +218,47 @@ class SalaTurmaTests(BaseApi):
         self.assertEqual(resposta.json()["capacidade"], 8)
 
     def test_turma_com_matricula_nao_pode_ser_excluida(self):
-        self.matricular(self.crianca(1), self.a_d1_t1)
-        resposta = self.admin_api.delete(f"/api/turmas/{self.a_d1_t1.pk}/")
+        self.matricular(self.crianca(1), self.a_d1)
+        resposta = self.admin_api.delete(f"/api/turmas/{self.a_d1.pk}/")
         self.assertEqual(resposta.status_code, 400)
         self.assertIn("Não é possível excluir", resposta.json()["detail"])
-        vazia = self.turma(self.sala, "B", "D1", 1)
+        vazia = self.turma(self.sala, "B", "D1")
         self.assertEqual(self.admin_api.delete(f"/api/turmas/{vazia.pk}/").status_code, 204)
 
     def test_matricula_encerrada_e_crianca_desligada(self):
         c = self.crianca(1)
-        resposta = self.matricular_api(c, self.a_d1_t1)
+        resposta = self.matricular_api(c, self.a_d1)
         self.assertEqual(resposta.status_code, 201, resposta.content)
         self.assertEqual(resposta.json()["crianca_codigo_v"], c.codigo_v)
         url = f"/api/matriculas/{resposta.json()['id']}/"
         self.assertEqual(self.admin_api.patch(url, {"data_fim": "2025-12-31"}, format="json").status_code, 400)
-        self.assertEqual(self.admin_api.patch(url, {"turma": self.a_d1_t1.pk + 999}, format="json").status_code, 400)
+        self.assertEqual(self.admin_api.patch(url, {"turma": self.a_d1.pk + 999}, format="json").status_code, 400)
         self.assertEqual(self.admin_api.patch(url, {"data_fim": "2026-06-30"}, format="json").status_code, 200)
         desligada = self.crianca(2)
         desligada.ativo = False
         desligada.save()
-        resposta = self.matricular_api(desligada, self.a_d1_t1)
+        resposta = self.matricular_api(desligada, self.a_d1)
         self.assertEqual(resposta.status_code, 400)
         self.assertIn("desligada", str(resposta.json()))
 
 
 class ChamadaTests(BaseApi):
     def test_chamada_recusa_data_fora_do_dia_da_turma(self):
-        resposta = self.chamada(self.admin_api, self.a_d1_t1, DOMINGO)
+        resposta = self.chamada(self.admin_api, self.a_d1, DOMINGO)
         self.assertEqual(resposta.status_code, 400)
         self.assertIn("segundas-feiras", str(resposta.json()))
-        self.assertEqual(self.chamada(self.admin_api, self.a_d1_t1, SEGUNDA).status_code, 200)
+        self.assertEqual(self.chamada(self.admin_api, self.a_d1, SEGUNDA).status_code, 200)
 
     def test_justificativa_obrigatoria_so_para_ausencia_justificada(self):
         c = self.crianca(1)
-        self.matricular(c, self.a_d1_t1)
-        url = f"/api/turmas/{self.a_d1_t1.pk}/chamada/"
+        self.matricular(c, self.a_d1)
+        url = f"/api/turmas/{self.a_d1.pk}/chamada/"
         sem = {"data": SEGUNDA, "registros": [{"crianca": c.pk, "situacao": "ausente_justificada"}]}
         self.assertEqual(self.monitor_api.post(url, sem, format="json").status_code, 400)
         com = {"data": SEGUNDA, "registros": [
             {"crianca": c.pk, "situacao": "ausente_justificada", "justificativa": "Consulta"}]}
         self.assertEqual(self.monitor_api.post(url, com, format="json").status_code, 200)
-        presenca = Presenca.objects.get(crianca=c, turma=self.a_d1_t1, data=SEGUNDA)
+        presenca = Presenca.objects.get(crianca=c, turma=self.a_d1, data=SEGUNDA)
         self.assertEqual(presenca.justificativa, "Consulta")
         # corrigir para presente descarta a justificativa
         presente = {"data": SEGUNDA, "registros": [{"crianca": c.pk, "situacao": "presente"}]}
@@ -268,14 +269,14 @@ class ChamadaTests(BaseApi):
 
     def test_chamada_recusa_crianca_fora_da_lista(self):
         estranha = self.crianca(9)
-        url = f"/api/turmas/{self.a_d1_t1.pk}/chamada/"
+        url = f"/api/turmas/{self.a_d1.pk}/chamada/"
         corpo = {"data": SEGUNDA, "registros": [{"crianca": estranha.pk, "situacao": "presente"}]}
         resposta = self.monitor_api.post(url, corpo, format="json")
         self.assertEqual(resposta.status_code, 400)
         self.assertIn("não consta", str(resposta.json()))
 
     def test_monitor_nao_acessa_turma_de_outra_sala(self):
-        alheia = self.turma(self.outra_sala, "A", "D2", 1)
+        alheia = self.turma(self.outra_sala, "A", "D2")
         self.assertEqual(self.chamada(self.monitor_api, alheia, SEGUNDA).status_code, 404)
         self.assertEqual(self.chamada(self.admin_api, alheia, SEGUNDA).status_code, 200)
 
@@ -283,24 +284,24 @@ class ChamadaTests(BaseApi):
 class RealocacaoTests(BaseApi):
     def test_so_administrador_realoca(self):
         c = self.crianca(1)
-        self.matricular(c, self.a_d1_t1)
-        destino = self.turma(self.outra_sala, "A", "D1", 1)
-        corpo = {"crianca": c.pk, "turma_origem": self.a_d1_t1.pk,
+        self.matricular(c, self.a_d1)
+        destino = self.turma(self.outra_sala, "A", "D1")
+        corpo = {"crianca": c.pk, "turma_origem": self.a_d1.pk,
                  "turma_destino": destino.pk, "data": SEGUNDA}
         self.assertEqual(self.monitor_api.post("/api/realocacoes/", corpo, format="json").status_code, 403)
         self.assertEqual(self.admin_api.post("/api/realocacoes/", corpo, format="json").status_code, 201)
 
     def test_realocacao_vale_so_naquele_dia(self):
         c = self.crianca(1)
-        self.matricular(c, self.a_d1_t1)
-        destino = self.turma(self.outra_sala, "A", "D1", 1)
-        corpo = {"crianca": c.pk, "turma_origem": self.a_d1_t1.pk,
+        self.matricular(c, self.a_d1)
+        destino = self.turma(self.outra_sala, "A", "D1")
+        corpo = {"crianca": c.pk, "turma_origem": self.a_d1.pk,
                  "turma_destino": destino.pk, "data": SEGUNDA}
         self.admin_api.post("/api/realocacoes/", corpo, format="json")
 
-        origem_no_dia = self.ids_da_chamada(self.chamada(self.admin_api, self.a_d1_t1, SEGUNDA))
+        origem_no_dia = self.ids_da_chamada(self.chamada(self.admin_api, self.a_d1, SEGUNDA))
         destino_no_dia = self.ids_da_chamada(self.chamada(self.admin_api, destino, SEGUNDA))
-        origem_depois = self.ids_da_chamada(self.chamada(self.admin_api, self.a_d1_t1, SEGUNDA_SEGUINTE))
+        origem_depois = self.ids_da_chamada(self.chamada(self.admin_api, self.a_d1, SEGUNDA_SEGUINTE))
         self.assertNotIn(c.pk, origem_no_dia)
         self.assertTrue(destino_no_dia[c.pk]["realocada"])
         self.assertIn(c.pk, origem_depois)
@@ -308,21 +309,21 @@ class RealocacaoTests(BaseApi):
 
     def test_data_da_realocacao_deve_ser_o_dia_da_turma_de_destino(self):
         c = self.crianca(1)
-        self.matricular(c, self.a_d1_t1)
-        b_d1_t1 = self.turma(self.sala, "B", "D1", 1)  # terça
-        corpo = {"crianca": c.pk, "turma_origem": self.a_d1_t1.pk, "turma_destino": b_d1_t1.pk}
+        self.matricular(c, self.a_d1)
+        b_d1 = self.turma(self.sala, "B", "D1")  # terça
+        corpo = {"crianca": c.pk, "turma_origem": self.a_d1.pk, "turma_destino": b_d1.pk}
         errada = self.admin_api.post("/api/realocacoes/", {**corpo, "data": SEGUNDA}, format="json")
         self.assertEqual(errada.status_code, 400)
         certa = self.admin_api.post("/api/realocacoes/", {**corpo, "data": TERCA}, format="json")
         self.assertEqual(certa.status_code, 201)
 
     def test_realocacao_pode_passar_de_seis(self):
-        destino = self.turma(self.outra_sala, "A", "D1", 1)
+        destino = self.turma(self.outra_sala, "A", "D1")
         for n in range(1, 7):
             self.matricular(self.crianca(n), destino)
         visitante = self.crianca(7)
-        self.matricular(visitante, self.a_d1_t1)
-        corpo = {"crianca": visitante.pk, "turma_origem": self.a_d1_t1.pk,
+        self.matricular(visitante, self.a_d1)
+        corpo = {"crianca": visitante.pk, "turma_origem": self.a_d1.pk,
                  "turma_destino": destino.pk, "data": SEGUNDA}
         self.assertEqual(self.admin_api.post("/api/realocacoes/", corpo, format="json").status_code, 201)
         lista = self.ids_da_chamada(self.chamada(self.admin_api, destino, SEGUNDA))
@@ -356,8 +357,8 @@ class AuditoriaTests(BaseApi):
 
     def test_alteracao_de_presenca_fica_no_historico(self):
         c = self.crianca(1)
-        self.matricular(c, self.a_d1_t1)
-        url = f"/api/turmas/{self.a_d1_t1.pk}/chamada/"
+        self.matricular(c, self.a_d1)
+        url = f"/api/turmas/{self.a_d1.pk}/chamada/"
         self.monitor_api.post(url, {"data": SEGUNDA, "registros": [
             {"crianca": c.pk, "situacao": "presente"}]}, format="json")
         self.admin_api.post(url, {"data": SEGUNDA, "registros": [
@@ -369,7 +370,7 @@ class AuditoriaTests(BaseApi):
         c = self.crianca(1)
         self.admin_api.patch(f"/api/criancas/{c.pk}/", {"responsavel": "Outro"}, format="json")
         self.admin_api.patch(f"/api/salas/{self.sala.pk}/", {"nome": "Sala Nova"}, format="json")
-        self.admin_api.post("/api/matriculas/", {"crianca": c.pk, "turma": self.a_d1_t1.pk}, format="json")
+        self.admin_api.post("/api/matriculas/", {"crianca": c.pk, "turma": self.a_d1.pk}, format="json")
         resultados = self.admin_api.get("/api/auditoria/").json()["results"]
         por_tabela = {}
         for r in resultados:  # do mais recente ao mais antigo: fica o mais recente
@@ -384,8 +385,8 @@ class AuditoriaTests(BaseApi):
 
     def test_filtros_por_crianca_tabelas_e_periodo(self):
         c1, c2 = self.crianca(1), self.crianca(2)
-        self.matricular(c1, self.a_d1_t1)
-        self.matricular(c2, self.a_d1_t1)
+        self.matricular(c1, self.a_d1)
+        self.matricular(c2, self.a_d1)
         ids = {r["crianca_id"] for r in self.admin_api.get(f"/api/auditoria/?crianca={c1.pk}").json()["results"]}
         self.assertEqual(ids, {c1.pk})
         tabelas = {r["tabela"] for r in self.admin_api.get("/api/auditoria/?tabela__in=sala,turma").json()["results"]}
@@ -579,7 +580,7 @@ class MonitorTests(BaseApi):
         self.assertEqual(self.monitor_api.get(f"/api/turmas/?sala={self.outra_sala.pk}").json()["count"], 0)
         self.admin_api.patch(
             f"/api/usuarios/{self.monitor.pk}/", {"salas": [self.sala.pk, self.outra_sala.pk]}, format="json")
-        self.turma(self.outra_sala, "B", "D1", 1)
+        self.turma(self.outra_sala, "B", "D1")
         self.assertEqual(self.monitor_api.get(f"/api/turmas/?sala={self.outra_sala.pk}").json()["count"], 1)
 
     def test_desativar_solta_as_salas_e_bloqueia_login(self):

@@ -110,38 +110,37 @@ class DiaTurma(models.Model):
 
 
 class Horario(models.TextChoices):
-    D1 = "D1", "D1 (13:30–15:30)"
-    D2 = "D2", "D2 (15:30–17:30)"
+    # D1 e D2 são os dois tempos do dia.
+    D1 = "D1", "D1 · 1º tempo (13:30–15:30)"
+    D2 = "D2", "D2 · 2º tempo (15:30–17:30)"
 
 
 class Turma(models.Model):
-    """Sala + letra (dia) + horário (D1/D2) + tempo (1º/2º de 1h)."""
+    """Sala + letra (dia) + horário (D1 = 1º tempo, D2 = 2º tempo) + ano."""
 
     sala = models.ForeignKey(Sala, on_delete=models.PROTECT, related_name="turmas")
     letra = models.ForeignKey(DiaTurma, on_delete=models.PROTECT, db_column="letra", related_name="turmas")
     horario = models.CharField(max_length=2, choices=Horario.choices)
-    tempo = models.SmallIntegerField(choices=[(1, "1º tempo"), (2, "2º tempo")])
     capacidade = models.SmallIntegerField(default=6)
     ano = models.SmallIntegerField()  # período anual
 
     class Meta:
         db_table = "turma"
-        ordering = ["sala__nome", "letra", "horario", "tempo"]
+        ordering = ["sala__nome", "letra", "horario"]
         constraints = [
-            models.UniqueConstraint(fields=["sala", "letra", "horario", "tempo", "ano"], name="uq_turma"),
+            models.UniqueConstraint(fields=["sala", "letra", "horario", "ano"], name="uq_turma"),
             models.CheckConstraint(condition=Q(capacidade__gt=0), name="ck_turma_capacidade"),
             models.CheckConstraint(condition=Q(horario__in=["D1", "D2"]), name="ck_turma_horario"),
-            models.CheckConstraint(condition=Q(tempo__in=[1, 2]), name="ck_turma_tempo"),
         ]
 
     def __str__(self):
-        return f"{self.sala} · {self.letra_id} · {self.horario}/{self.tempo}"
+        return f"{self.sala} · {self.letra_id} · {self.horario}"
 
 
 class Matricula(models.Model):
     """Vínculo criança–turma (por atividade). data_fim vazia = matrícula ativa.
 
-    Capacidade, D1/D2 e conflito de horário são validados por gatilhos do banco.
+    Capacidade, mesmo dia e um só tempo (D1/D2) por atividade são validados por gatilhos do banco.
     """
 
     crianca = models.ForeignKey(Crianca, on_delete=models.PROTECT, related_name="matriculas")

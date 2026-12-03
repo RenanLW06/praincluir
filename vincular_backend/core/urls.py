@@ -21,6 +21,7 @@ urlpatterns = [
     path("auth/eu/", views.EuView.as_view()),
     path("importacao/criancas/", views.ImportacaoCriancasView.as_view()),
     path("importacao/criancas/modelo/", views.ModeloImportacaoCriancasView.as_view()),
+    path("importacao/matriculas/", views.ImportacaoMatriculasView.as_view()),
     path("exportacao/criancas/", views.ExportacaoCriancasView.as_view()),
     path("exportacao/presencas/", views.ExportacaoPresencasView.as_view()),
     path("", include(router.urls)),

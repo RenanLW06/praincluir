@@ -1,6 +1,6 @@
 import { mensagemDeErro } from "./erros.ts";
 import type {
-  ChamadaDia, Crianca, DiaTurma, Matricula, Pagina, RegistroAuditoria, RegistroChamada, ResultadoImportacao,
+  ChamadaDia, Crianca, DiaTurma, Matricula, Pagina, RegistroAuditoria, RegistroChamada, ResultadoImportacao, ResultadoMatriculas,
   ResumoOperacao, Sala, Sessao, Turma, UsuarioResumo, Acesso, DadosAcesso,
 } from "./tipos.ts";
 
@@ -219,6 +219,15 @@ export const api = {
     return requisicao<ResultadoImportacao>(`/importacao/criancas/${sufixo}`, { metodo: "POST", corpo });
   },
 
+  importarMatriculas(arquivos: File[], ano: number, inicio: string, confirmar: boolean): Promise<ResultadoMatriculas> {
+    const corpo = new FormData();
+    for (const arquivo of arquivos) corpo.append("arquivos", arquivo);
+    corpo.append("ano", String(ano));
+    corpo.append("inicio", inicio);
+    const sufixo = confirmar ? "?confirmar=1" : "";
+    return requisicao<ResultadoMatriculas>(`/importacao/matriculas/${sufixo}`, { metodo: "POST", corpo });
+  },
+
   baixarModeloImportacao(): Promise<void> {
     return baixar("/importacao/criancas/modelo/", "modelo_importacao_criancas.xlsx");
   },
@@ -296,7 +305,7 @@ export const api = {
     return pagina.results;
   },
 
-  criarTurma(dados: Pick<Turma, "sala" | "letra" | "horario" | "tempo" | "ano" | "capacidade">): Promise<Turma> {
+  criarTurma(dados: Pick<Turma, "sala" | "letra" | "horario" | "ano" | "capacidade">): Promise<Turma> {
     return requisicao<Turma>("/turmas/", { metodo: "POST", corpo: dados });
   },
 

@@ -32,7 +32,7 @@ Se o PowerShell reclamar de "execução de scripts desabilitada" ao rodar o `npm
 | Presença | Administrador e monitor | Chamada por data e turma |
 | Crianças | Administrador (edita) e monitor (só consulta as crianças das suas turmas, sem telefone) | Lista, busca, filtros, cadastro, edição com foto, desligar/reativar e exportação |
 | Salas e turmas | Administrador | Salas (com monitor), grade semanal de turmas por ano, capacidade e matrículas |
-| Importação | Administrador | Planilha `.xlsx` ou `.csv`: conferir (prévia) e confirmar |
+| Importação | Administrador | Cadastro de crianças (`.xlsx`/`.csv`) e salas e turmas (planilhas dos dias): conferir e confirmar |
 | Monitores | Administrador | Acessos (monitores e administradores), senha, ativar/desativar e as salas de cada monitor |
 | Histórico e auditoria | Administrador | Linha do tempo de tudo o que foi incluído, alterado ou excluído, com filtros e o "antes e depois" |
 
@@ -62,12 +62,12 @@ As cores ficam em `src/index.css` (bloco `@theme`): `marca-*` (vermelho), `fundo
 - À esquerda, as salas (nome, monitor, nº de turmas e vagas ocupadas). **+ Nova sala** cria; **Editar sala** troca nome,
   monitor ou desativa. O monitor da sala é quem vê as turmas dela e faz a chamada.
 - À direita, a **grade da semana** da sala no ano escolhido: linhas de segunda (turma A) a sexta (turma E) e colunas
-  D1/D2 em 1º e 2º tempo. **+ Criar** abre uma turma (capacidade 6) naquele dia e horário.
+  D1 (1º tempo, 13:30–15:30) e D2 (2º tempo, 15:30–17:30). **+ Criar** abre uma turma (capacidade 6) naquele dia e horário.
 - As cores mostram a ocupação: cinza (vazia), amarelo (com vagas), laranja (última vaga), vermelho (lotada).
 - Clicar numa turma abre o painel: crianças matriculadas, **Matricular** (busca por nome ou Código V), **Encerrar**
   (a matrícula termina hoje; o histórico fica) ou **Desfazer** (matrícula feita hoje por engano), capacidade e,
   se estiver vazia, excluir a turma.
-- As regras de matrícula (lotação, mesmo dia, mesmo horário D1/D2, uma atividade por tempo) são do banco:
+- As regras de matrícula (lotação, mesmo dia, uma atividade em D1 e uma em D2) são do banco:
   quando algo não encaixa, a mensagem aparece no painel.
 
 ## Monitores
@@ -104,6 +104,18 @@ que já existe (mesmo nome e nascimento), e ao final a tela lista os códigos ge
 
 A importação não reativa crianças desligadas (a tela avisa); use a tela de crianças.
 
+## Importação de salas e turmas (planilhas dos dias)
+
+Na Importação, escolha **Salas e turmas** e envie as planilhas oficiais de cada dia (pode ser as 5 de uma vez),
+com o ano das turmas e a data a partir da qual as matrículas valem.
+
+1. **Conferir** lê as planilhas (alguns segundos) e mostra: dias e abas lidas (e as ignoradas, por motivo),
+   as salas (novas e quais nomes de aba foram juntados), as crianças que serão cadastradas e os avisos.
+2. **Confirmar matrículas** cria as salas, as crianças, as turmas e as matrículas.
+
+O bloco D1 é o 1º tempo e o D2 o 2º: cada sala + dia + D vira uma turma. Não há limite de vagas nessa
+importação, e o que foge das regras (mais de um dia, duas salas no mesmo D) entra como está e aparece nos avisos.
+
 ## Como a tela de chamada funciona
 
 - Escolha a **data**: a tela mostra só as turmas que têm aula nesse dia (A = segunda ... E = sexta).
@@ -138,6 +150,8 @@ e inclua o endereço do front em `DJANGO_CORS_ORIGINS` no backend.
 | `src/TelaCriancas.tsx`, `src/FormCrianca.tsx` | Lista, cadastro e edição de crianças |
 | `src/criancaForm.ts` | Validação do formulário, o que mudou e erros por campo |
 | `src/TelaImportacao.tsx` | Importação de planilha (conferir e confirmar) |
+| `src/TelaImportacaoMatriculas.tsx` | Importação das planilhas dos dias (salas, turmas e matrículas) |
+| `src/ImportacaoComum.tsx` | Passos e cartões de número usados pelas duas importações |
 | `src/TelaSalas.tsx`, `src/salas.ts` | Salas, grade semanal de turmas, ocupação e matrículas |
 | `src/TelaMonitores.tsx`, `src/monitores.ts` | Acessos, salas de cada monitor e salas sem monitor |
 | `src/ui.tsx` | Peças comuns: aviso e janela (modal) |

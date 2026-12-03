@@ -5,6 +5,8 @@ import { ROTULOS_CAMPOS, valorLegivel } from "./criancaForm.ts";
 import Icone from "./Icones.tsx";
 import type { NomeIconeExtra } from "./Icones.tsx";
 import { Cabecalho } from "./Layout.tsx";
+import { Numero, Passos } from "./ImportacaoComum.tsx";
+import ImportacaoMatriculas from "./TelaImportacaoMatriculas.tsx";
 import type { AcaoImportacao, ResultadoImportacao } from "./tipos.ts";
 
 const TAMANHO_MAXIMO = 5 * 1024 * 1024;
@@ -24,81 +26,61 @@ const ABAS: { acao: AcaoImportacao; rotulo: string }[] = [
   { acao: "sem_alteracao", rotulo: "Sem alteração" },
 ];
 
-const ETAPAS = ["Escolha a planilha", "Confira as mudanças", "Confirme a importação"];
+type TipoImportacao = "criancas" | "matriculas";
 
-/** `atual`: índice da etapa em andamento (0, 1 ou 2); 3 = todas concluídas. */
-function Passos({ atual }: { atual: number }) {
-  return (
-    <ol className="mb-5 grid grid-cols-1 gap-2 sm:grid-cols-3">
-      {ETAPAS.map((rotulo, i) => {
-        const feito = i < atual;
-        const ativo = i === atual;
-        return (
-          <li
-            key={rotulo}
-            aria-current={ativo ? "step" : undefined}
-            className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${
-              feito
-                ? "border-amarelo-200 bg-amarelo-50 text-amarelo-700"
-                : ativo
-                  ? "border-marca-200 bg-marca-50 font-semibold text-marca-700"
-                  : "border-borda bg-white text-stone-400"
-            }`}
-          >
-            <span
-              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                feito ? "bg-amarelo-400 text-white" : ativo ? "bg-marca-600 text-white" : "bg-stone-100 text-stone-500"
-              }`}
-            >
-              {feito ? "✓" : i + 1}
-            </span>
-            <span className="truncate">{rotulo}</span>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-interface NumeroProps {
-  valor: number;
-  rotulo: string;
-  cor: string; // classes do ícone (fundo + texto)
-  icone: NomeIconeExtra;
-  ativo?: boolean;
-  aoClicar?: () => void;
-}
-
-function Numero({ valor, rotulo, cor, icone, ativo, aoClicar }: NumeroProps) {
-  const conteudo = (
-    <>
-      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${cor}`}>
-        <Icone nome={icone} className="h-5 w-5" />
-      </span>
-      <span>
-        <span className="block text-2xl font-extrabold leading-none">{valor}</span>
-        <span className="text-sm text-stone-500">{rotulo}</span>
-      </span>
-    </>
-  );
-  const base = "flex items-center gap-3 rounded-2xl border bg-white p-4 text-left shadow-sm";
-  return aoClicar ? (
-    <button
-      type="button"
-      onClick={aoClicar}
-      aria-pressed={ativo}
-      className={`${base} transition hover:-translate-y-0.5 hover:shadow-md ${
-        ativo ? "border-marca-600 ring-2 ring-marca-100" : "border-borda"
-      }`}
-    >
-      {conteudo}
-    </button>
-  ) : (
-    <div className={`${base} border-borda`}>{conteudo}</div>
-  );
-}
+const TIPOS: { tipo: TipoImportacao; titulo: string; descricao: string; icone: NomeIconeExtra }[] = [
+  { tipo: "criancas", titulo: "Cadastro de crianças", descricao: "Lista oficial (D1 a D6)", icone: "crianca" },
+  { tipo: "matriculas", titulo: "Salas e turmas", descricao: "Planilhas de cada dia da semana", icone: "salas" },
+];
 
 export default function TelaImportacao() {
+  const [tipo, setTipo] = useState<TipoImportacao>("criancas");
+  return (
+    <div className="space-y-4">
+      <Cabecalho
+        eyebrow="Cadastros"
+        titulo="Importação"
+        subtitulo={
+          tipo === "criancas"
+            ? "Envie a planilha de crianças (Excel .xlsx ou .csv), confira o que vai mudar e confirme."
+            : "Envie as planilhas dos dias da semana para colocar as crianças nas salas e turmas."
+        }
+      />
+      <div role="tablist" aria-label="O que importar" className="grid gap-2 sm:grid-cols-2">
+        {TIPOS.map((t) => {
+          const ativo = t.tipo === tipo;
+          return (
+            <button
+              key={t.tipo}
+              type="button"
+              role="tab"
+              aria-selected={ativo}
+              onClick={() => setTipo(t.tipo)}
+              className={`flex items-center gap-3 rounded-2xl border bg-white px-4 py-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${
+                ativo ? "border-marca-600 ring-2 ring-marca-100" : "border-borda"
+              }`}
+            >
+              <span
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                  ativo ? "bg-marca-600 text-white" : "bg-stone-100 text-stone-500"
+                }`}
+              >
+                <Icone nome={t.icone} className="h-5 w-5" />
+              </span>
+              <span>
+                <span className="block font-bold text-stone-900">{t.titulo}</span>
+                <span className="text-sm text-stone-500">{t.descricao}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {tipo === "criancas" ? <ImportacaoCriancas /> : <ImportacaoMatriculas />}
+    </div>
+  );
+}
+
+function ImportacaoCriancas() {
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [previa, setPrevia] = useState<ResultadoImportacao | null>(null);
   const [concluido, setConcluido] = useState<ResultadoImportacao | null>(null);
@@ -195,12 +177,6 @@ export default function TelaImportacao() {
 
   return (
     <div className="space-y-4">
-      <Cabecalho
-        eyebrow="Cadastros"
-        titulo="Importação"
-        subtitulo="Envie a planilha de crianças (Excel .xlsx ou .csv), confira o que vai mudar e confirme."
-      />
-
       <Passos atual={concluido ? 3 : previa && !nadaAGravar ? 2 : previa ? 1 : 0} />
 
       {concluido ? (

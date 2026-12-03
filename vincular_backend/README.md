@@ -55,6 +55,7 @@ O monitor é ligado às turmas pela sala (`sala.profissional`).
 | `/api/auditoria/` | log somente leitura (admin). Filtros: `tabela`, `tabela__in=a,b`, `registro_id`, `usuario_id`, `acao`, `crianca=<id>` (tudo ligado à criança), `de`/`ate` (AAAA-MM-DD, horário local). Cada item traz `usuario_nome`, `crianca_id`, `crianca_nome` e `sala_nome` |
 | `POST /api/importacao/criancas/` | planilha `.xlsx` ou `.csv` no campo `arquivo`. Sem `?confirmar=1` só mostra a prévia |
 | `GET /api/importacao/criancas/modelo/` | baixa a planilha-modelo |
+| `POST /api/importacao/matriculas/` | planilhas dos dias (`arquivos`, `ano`, `inicio`): prévia; com `?confirmar=1`, grava |
 | `GET /api/exportacao/criancas/` | exporta o cadastro (admin) |
 | `GET /api/exportacao/presencas/?inicio=&fim=` | exporta a frequência do período |
 
@@ -69,9 +70,31 @@ A importação não bloqueia por dados incompletos: o que faltar fica em branco,
 O cabeçalho aceita acentos e variações ("Código V", "Nome do responsável"...). A chave é o **Código V**:
 existente é atualizado, novo é criado. **Sem Código V**, a criança é cadastrada e o sistema gera o código;
 a prévia avisa (`aviso` na linha) se já houver alguém com o mesmo nome e nascimento. Células vazias não apagam dados já cadastrados.
-Se houver qualquer erro, **nada é gravado** e a resposta lista as linhas com problema.
 A resposta traz também `linhas`: para cada linha válida, a `acao` (`nova`, `atualizada`, `sem_alteracao`)
 e, nas atualizadas, `alteracoes` com `{campo: {antes, depois}}` — é o que a tela mostra na prévia.
+
+### Salas e turmas pelas planilhas dos dias
+
+`POST /api/importacao/matriculas/` recebe uma ou mais planilhas `.xlsx` (uma por dia da semana, até 15 MB
+cada), o `ano` das turmas e a data de `inicio` das matrículas (padrão: hoje). Formato lido:
+
+- o dia vem do título das abas ("... (A)", "Segunda-feira"...) ou, sem isso, do nome do arquivo;
+- cada aba é uma sala; nomes com variações ("ATELIÊ ALICE", "ATELIÊ - ALICE", "DANÇA SARA"/"SARAH")
+  viram a mesma sala e casam com as salas já cadastradas;
+- cada bloco começa numa linha "D1 13h30 as 15h30" / "D2 ..." (ou só "13h30 as 15h30"), seguida das
+  crianças: `RM VINCULAR` (Código V), `NOME`, `DATA NASC`, `MAE`, `WHATSAPP`; o quadro "PRESENÇAS" e
+  as colunas de frequência são ignorados;
+- abas "Sem grupo", sem blocos D1/D2 (frequência, não rematriculados) ou sem crianças são ignoradas.
+
+D1 é o 1º tempo (13:30–15:30) e D2 o 2º (15:30–17:30): cada sala + dia + D vira uma turma, e a criança
+recebe uma matrícula por bloco em que aparece. A criança é achada pelo Código V ou, sem ele, pelo nome
+(desempate pela data de nascimento); quem não está no cadastro é cadastrado com os dados da planilha.
+
+As matrículas entram **como estão na planilha**: sem limite de vagas (a capacidade da turma passa a ser
+o número de crianças, no mínimo 6) e sem as regras de mesmo dia e de uma atividade por D. Para isso o gatilho
+`fn_validar_matricula` não valida enquanto `app.importando_matriculas = 'on'`, ligado só durante a
+gravação. O que foge das regras volta em `avisos`; ficam de fora (`ignoradas`) só crianças desligadas e
+nomes sem Código V que batem com mais de uma criança. Reimportar as mesmas planilhas não duplica nada.
 
 ## Onde ficam as regras
 
@@ -95,10 +118,15 @@ não deve ser desligado.
   (tabela `dia_turma`, preenchida por `python manage.py carregar_dias_turma`).
 - Chamada, presença e realocação só aceitam datas que caem no dia da turma
   (na realocação, o dia da turma de **destino**).
-- Cada criança faz **duas atividades em um dia**, ambas no **mesmo horário** (D1 ou D2), uma em cada tempo.
+- D1 e D2 são os dois tempos do dia: **D1 = 1º tempo (13:30–15:30)**, **D2 = 2º tempo (15:30–17:30)**.
+  Uma turma é sala + dia (letra) + D1/D2 + ano.
+- Cada criança faz até **duas atividades em um dia**: uma em D1 e outra em D2. Duas salas no mesmo D é recusado.
   A matrícula normal recusa outro dia da semana; a criança só aparece em outro dia por realocação.
 
 ## Observações
+
+- A migração `0003_turma_sem_tempo` tira o antigo campo `tempo` da turma: as turmas "1º tempo" e "2º tempo"
+  de cada sala + dia + D viram uma só, levando matrículas, presenças e realocações (sem duplicar).
 
 - A foto é enviada por `multipart/form-data` (campo `foto`) e salva em `media/`.
 - A tabela `auditoria` bloqueia `UPDATE`, `DELETE` e `TRUNCATE`; por isso `manage.py flush` não funciona nela.

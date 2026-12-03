@@ -1,11 +1,9 @@
 import type { DiaTurma, Turma } from "./tipos.ts";
 
-/** As quatro colunas da grade: cada horário (D1/D2) tem dois tempos de 1h. */
-export const COLUNAS_GRADE: { horario: "D1" | "D2"; tempo: 1 | 2; rotulo: string; horas: string }[] = [
-  { horario: "D1", tempo: 1, rotulo: "D1 · 1º tempo", horas: "13:30–14:30" },
-  { horario: "D1", tempo: 2, rotulo: "D1 · 2º tempo", horas: "14:30–15:30" },
-  { horario: "D2", tempo: 1, rotulo: "D2 · 1º tempo", horas: "15:30–16:30" },
-  { horario: "D2", tempo: 2, rotulo: "D2 · 2º tempo", horas: "16:30–17:30" },
+/** As duas colunas da grade: D1 é o 1º tempo do dia e D2 o 2º. */
+export const COLUNAS_GRADE: { horario: "D1" | "D2"; rotulo: string; horas: string }[] = [
+  { horario: "D1", rotulo: "D1 · 1º tempo", horas: "13:30–15:30" },
+  { horario: "D2", rotulo: "D2 · 2º tempo", horas: "15:30–17:30" },
 ];
 
 const NOMES_CURTOS: Record<number, string> = {
@@ -19,15 +17,15 @@ export function linhasDaGrade(dias: DiaTurma[]): { letra: string; dia: string }[
     .map((d) => ({ letra: d.letra, dia: NOMES_CURTOS[d.dia_semana] ?? d.letra }));
 }
 
-export function chaveCelula(letra: string, horario: string, tempo: number): string {
-  return `${letra}-${horario}-${tempo}`;
+export function chaveCelula(letra: string, horario: string): string {
+  return `${letra}-${horario}`;
 }
 
-/** Turmas de uma sala indexadas pela célula da grade (letra + horário + tempo). */
+/** Turmas de uma sala indexadas pela célula da grade (letra + horário). */
 export function gradeDaSala(turmas: Turma[], salaId: number): Map<string, Turma> {
   const grade = new Map<string, Turma>();
   for (const t of turmas) {
-    if (t.sala === salaId) grade.set(chaveCelula(t.letra, t.horario, t.tempo), t);
+    if (t.sala === salaId) grade.set(chaveCelula(t.letra, t.horario), t);
   }
   return grade;
 }

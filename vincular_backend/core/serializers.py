@@ -242,19 +242,19 @@ class TurmaSerializer(serializers.ModelSerializer):
     sala_nome = serializers.CharField(source="sala.nome", read_only=True)
     ocupadas = serializers.IntegerField(read_only=True)
 
-    IDENTIDADE = ("sala", "letra", "horario", "tempo", "ano")
+    IDENTIDADE = ("sala", "letra", "horario", "ano")
 
     class Meta:
         model = Turma
-        fields = ["id", "sala", "sala_nome", "letra", "horario", "tempo", "capacidade", "ano", "ocupadas"]
+        fields = ["id", "sala", "sala_nome", "letra", "horario", "capacidade", "ano", "ocupadas"]
 
     def validate(self, attrs):
         if self.instance is not None:
-            # Sala, dia, horário, tempo e ano identificam a turma (presenças e matrículas dependem disso).
+            # Sala, dia, horário (D1/D2) e ano identificam a turma (presenças e matrículas dependem disso).
             for campo in self.IDENTIDADE:
                 if campo in attrs and attrs[campo] != getattr(self.instance, campo):
                     raise serializers.ValidationError(
-                        {campo: "Não é possível mudar sala, dia, horário, tempo ou ano de uma turma. Crie outra turma."})
+                        {campo: "Não é possível mudar sala, dia, horário ou ano de uma turma. Crie outra turma."})
             capacidade = attrs.get("capacidade")
             if capacidade is not None:
                 ocupadas = self.instance.matriculas.filter(data_fim__isnull=True).count()
