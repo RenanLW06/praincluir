@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { api, textoDoErro } from "./api.ts";
-import { Cabecalho } from "./Layout.tsx";
 import {
   dataValida, formatarData, hojeISO, nomeDoDia, rotuloTurma, somarDias, turmasDoDia,
 } from "./calendario.ts";
@@ -80,6 +79,7 @@ function LinhaCrianca({ item, situacao, justificativa, desabilitado, aoEscolher,
   );
 }
 
+/** Chamada da turma inteira num dia (a aba "Chamada da turma" da tela de Presença). */
 export default function TelaChamada() {
   const [data, setData] = useState<string>(hojeISO());
   const [dias, setDias] = useState<DiaTurma[]>([]);
@@ -221,12 +221,6 @@ export default function TelaChamada() {
 
   return (
     <div className="space-y-4">
-      <Cabecalho
-        eyebrow="Frequência"
-        titulo="Presença"
-        subtitulo="Registre a frequência e as faltas das turmas."
-      />
-
       <section className="space-y-3 rounded-2xl bg-white p-4 shadow-sm border border-borda">
         <div>
           <label htmlFor="data-chamada" className="block text-sm font-medium text-stone-700">

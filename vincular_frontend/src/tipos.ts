@@ -94,6 +94,7 @@ export interface Crianca {
   foto: string | null; // URL
   distrito: string | null;
   ativo: boolean;
+  salas?: string[]; // só com ?com_salas=1: "Quarta · D1 · Judô"
   criado_em?: string;
   atualizado_em?: string;
 }
@@ -190,4 +191,38 @@ export interface ResultadoMatriculas {
   avisos: { onde: string; crianca: string; mensagem: string }[];
   ignoradas: { onde: string; motivo: string }[];
   mensagem: string;
+}
+
+/** Turma resumida na visão de presença da criança. */
+export interface TurmaDaCrianca {
+  turma: number;
+  sala: string;
+  letra: string;
+  dia_semana: number; // 1 = segunda ... 7 = domingo
+  horario: "D1" | "D2";
+  ano: number;
+}
+
+export interface AulaDaCrianca extends TurmaDaCrianca {
+  realocada: boolean;
+  situacao: Situacao | null;
+  justificativa: string | null;
+}
+
+export interface RegistroPresenca extends TurmaDaCrianca {
+  id: number;
+  data: string;
+  situacao: Situacao;
+  justificativa: string | null;
+  registrado_por: string;
+}
+
+export interface PresencasDaCrianca {
+  crianca: { id: number; nome: string; codigo_v: string; ativo: boolean };
+  data: string;
+  ano: number;
+  turmas: (TurmaDaCrianca & { data_inicio: string })[];
+  aulas: AulaDaCrianca[];
+  historico: RegistroPresenca[];
+  resumo: { aulas: number; presente: number; ausente: number; ausente_justificada: number; frequencia: number | null };
 }

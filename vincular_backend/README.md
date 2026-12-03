@@ -49,6 +49,9 @@ O monitor é ligado às turmas pela sala (`sala.profissional`).
 | `/api/matriculas/` | matrícula (criança precisa estar ativa); encerre com `PATCH {"data_fim": "..."}`; `?ativa=1` |
 | `/api/realocacoes/` | realocação de um dia (somente administrador) |
 | `/api/turmas/{id}/chamada/?data=AAAA-MM-DD` | **GET** lista de chamada do dia (matriculados − realocados p/ fora + realocados p/ dentro) |
+| `/api/criancas/{id}/presencas/?data=AAAA-MM-DD&ano=AAAA` | **GET** presença pela criança: salas (matrículas ativas), aulas da data com a situação, histórico do ano e resumo (frequência) |
+| `/api/criancas/{id}/presencas/` | **POST** `{"data": "...", "turma": 1, "situacao": "ausente_justificada", "justificativa": "..."}` marca uma aula da criança (mesmas regras da chamada) |
+| `/api/criancas/?search=...&com_salas=1` | lista de crianças com o campo `salas` ("Quarta · D1 · Judô"), para distinguir nomes iguais |
 | `/api/turmas/{id}/chamada/` | **POST** `{"data": "...", "registros": [{"crianca": 1, "situacao": "presente"}]}` grava a chamada inteira |
 | `/api/presencas/` | consulta/edição de presenças individuais |
 | `/api/ocorrencias/` | comentários/ocorrências por criança |

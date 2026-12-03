@@ -38,6 +38,15 @@ def lista_chamada(turma_id, data):
         ]
 
 
+def esta_na_chamada(turma_id, data, crianca_id):
+    """A criança consta na lista de chamada da turma nesta data?"""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT 1 FROM fn_lista_chamada(%s, %s) WHERE crianca_id = %s", [turma_id, data, crianca_id]
+        )
+        return cursor.fetchone() is not None
+
+
 def validar_data_da_turma(turma, data, campo="data"):
     """Recusa datas que não caem no dia da semana da turma (A = segunda ... E = sexta)."""
     mensagem = erro_dia_da_turma(turma.letra_id, turma.letra.dia_semana, data)

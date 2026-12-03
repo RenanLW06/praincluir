@@ -432,6 +432,19 @@ class ChamadaRegistroSerializer(serializers.Serializer):
         return attrs
 
 
+class PresencaDaCriancaEntradaSerializer(serializers.Serializer):
+    """Marcação de uma aula da criança: {data, turma, situacao, justificativa}."""
+
+    data = serializers.DateField()
+    turma = serializers.IntegerField()
+    situacao = serializers.ChoiceField(choices=Situacao.choices)
+    justificativa = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+
+    def validate(self, attrs):
+        attrs["justificativa"] = normalizar_justificativa(attrs["situacao"], attrs.get("justificativa"))
+        return attrs
+
+
 class ChamadaEntradaSerializer(serializers.Serializer):
     data = serializers.DateField()
     registros = ChamadaRegistroSerializer(many=True, allow_empty=False)

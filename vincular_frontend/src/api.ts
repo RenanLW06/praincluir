@@ -1,7 +1,7 @@
 import { mensagemDeErro } from "./erros.ts";
 import type {
   ChamadaDia, Crianca, DiaTurma, Matricula, Pagina, RegistroAuditoria, RegistroChamada, ResultadoImportacao, ResultadoMatriculas,
-  ResumoOperacao, Sala, Sessao, Turma, UsuarioResumo, Acesso, DadosAcesso,
+  PresencasDaCrianca, ResumoOperacao, Sala, Sessao, Situacao, Turma, UsuarioResumo, Acesso, DadosAcesso,
 } from "./tipos.ts";
 
 // Em desenvolvimento, "/api" é repassado ao Django pelo Vite (veja vite.config.ts).
@@ -145,6 +145,7 @@ export interface FiltroCriancas {
   busca?: string;
   ativo?: "" | "true" | "false";
   semTurma?: boolean;
+  comSalas?: boolean; // traz as salas de cada criança (campo `salas`)
   pagina?: number;
 }
 
@@ -183,11 +184,27 @@ export const api = {
     return requisicao<ChamadaDia>(`/turmas/${turmaId}/chamada/?data=${data}`);
   },
 
+  presencasDaCrianca(criancaId: number, data: string, ano?: number): Promise<PresencasDaCrianca> {
+    const params = new URLSearchParams({ data });
+    if (ano) params.set("ano", String(ano));
+    return requisicao<PresencasDaCrianca>(`/criancas/${criancaId}/presencas/?${params.toString()}`);
+  },
+
+  marcarPresenca(
+    criancaId: number,
+    marcacao: { data: string; turma: number; situacao: Situacao; justificativa?: string | null },
+    ano?: number,
+  ): Promise<PresencasDaCrianca> {
+    const sufixo = ano ? `?ano=${ano}` : "";
+    return requisicao<PresencasDaCrianca>(`/criancas/${criancaId}/presencas/${sufixo}`, { metodo: "POST", corpo: marcacao });
+  },
+
   criancas(filtro: FiltroCriancas = {}): Promise<Pagina<Crianca>> {
     const params = new URLSearchParams({ page_size: String(TAMANHO_PAGINA_CRIANCAS) });
     if (filtro.busca?.trim()) params.set("search", filtro.busca.trim());
     if (filtro.ativo) params.set("ativo", filtro.ativo);
     if (filtro.semTurma) params.set("sem_turma", "1");
+    if (filtro.comSalas) params.set("com_salas", "1");
     if (filtro.pagina && filtro.pagina > 1) params.set("page", String(filtro.pagina));
     return requisicao<Pagina<Crianca>>(`/criancas/?${params.toString()}`);
   },
@@ -198,6 +215,7 @@ export const api = {
     if (filtro.busca?.trim()) params.set("search", filtro.busca.trim());
     if (filtro.ativo) params.set("ativo", filtro.ativo);
     if (filtro.semTurma) params.set("sem_turma", "1");
+    if (filtro.comSalas) params.set("com_salas", "1");
     return contar(`/criancas/?${params.toString()}`);
   },
 

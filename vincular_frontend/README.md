@@ -121,7 +121,23 @@ com o ano das turmas e a data a partir da qual as matrículas valem.
 O bloco D1 é o 1º tempo e o D2 o 2º: cada sala + dia + D vira uma turma. Não há limite de vagas nessa
 importação, e o que foge das regras (mais de um dia, duas salas no mesmo D) entra como está e aparece nos avisos.
 
-## Como a tela de chamada funciona
+## Como a tela de presença funciona
+
+A tela tem duas abas (a última usada fica lembrada):
+
+**Por criança** (padrão)
+
+- Digite o **nome** ou o **Código V** na busca. Cada resultado mostra as salas da criança ("Quarta · D1 · Judô"),
+  o que ajuda quando há nomes repetidos. Enter escolhe o primeiro.
+- Aparecem as **salas** da criança, as **aulas do dia** e a **frequência** do ano (porcentagem, presenças, faltas,
+  justificadas e o histórico por mês).
+- A tela abre em hoje, se a criança tem aula; senão, na última aula (ou na próxima, se a matrícula ainda não tinha começado).
+  As setas ‹ › pulam direto para a aula anterior ou a próxima.
+- **Presente** e **Faltou** gravam na hora; **Justificada** pede o motivo e grava em **Salvar justificativa**.
+  Clicar numa linha do histórico abre aquele dia para corrigir.
+- O monitor vê só as aulas e o histórico das salas dele.
+
+**Chamada da turma** (a chamada da turma inteira, como antes)
 
 - Escolha a **data**: a tela mostra só as turmas que têm aula nesse dia (A = segunda ... E = sexta).
   O monitor vê as turmas das suas salas; o administrador vê todas.
