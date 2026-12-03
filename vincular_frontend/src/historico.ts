@@ -14,7 +14,8 @@ export const TIPOS: TipoHistorico[] = [
   { id: "matriculas", rotulo: "Matrículas", tabelas: ["matricula", "realocacao"] },
   { id: "estrutura", rotulo: "Salas e turmas", tabelas: ["sala", "turma"] },
   { id: "acessos", rotulo: "Acessos", tabelas: ["usuario"] },
-  { id: "ocorrencias", rotulo: "Ocorrências", tabelas: ["ocorrencia"] },
+  { id: "ocorrencias", rotulo: "Registros das crianças", tabelas: ["ocorrencia"] },
+  { id: "diario", rotulo: "Diário das salas", tabelas: ["diario_sala"] },
 ];
 
 export type Acao = RegistroAuditoria["acao"];

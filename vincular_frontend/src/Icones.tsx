@@ -7,6 +7,7 @@ const TRACOS: Record<NomeIconeExtra | "contagem", string> = {
   crianca: "M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5 20c0-3.6 3-6 7-6s7 2.4 7 6",
   salas: "M4 4h16v16H4zM4 9.5h16M4 14.5h16M9.5 4v16M14.5 4v16",
   presenca: "M5 12.5l4.5 4.5L19 7.5",
+  diario: "M6 4h11a1 1 0 0 1 1 1v15H7a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1zM5 18a2 2 0 0 1 2-2h11M9 8h6M9 11.5h4",
   monitores: "M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 20c0-3.2 2.7-5 6-5s6 1.8 6 5M10.5 15l1.5 2.5 1.5-2.5",
   importacao: "M12 16V5M7.5 9.5L12 5l4.5 4.5M5 19h14",
   historico: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 7.5V12l3 2",

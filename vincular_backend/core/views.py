@@ -17,14 +17,14 @@ from rest_framework.views import APIView
 
 from . import importacao_matriculas, planilhas, planilhas_matriculas
 from .models import (
-    Auditoria, Crianca, DiaTurma, Matricula, Ocorrencia, Presenca,
+    Auditoria, Crianca, DiarioSala, DiaTurma, Matricula, Ocorrencia, Presenca,
     Realocacao, Sala, Turma, Usuario,
 )
 from .permissions import AdminEscreveDemaisLeem, EhAdministrador, eh_administrador
 from .serializers import (
     AuditoriaSerializer, CriancaMonitorSerializer,
     CriancaSerializer, DiaTurmaSerializer, LoginSerializer, MatriculaSerializer,
-    OcorrenciaSerializer, PresencaDaCriancaEntradaSerializer, PresencaSerializer, RealocacaoSerializer,
+    DiarioSalaSerializer, OcorrenciaSerializer, PresencaDaCriancaEntradaSerializer, PresencaSerializer, RealocacaoSerializer,
     SalaSerializer, TurmaSerializer, UsuarioSerializer, nomes_para_auditoria,
 )
 from .services import (
@@ -274,8 +274,12 @@ class PresencaViewSet(BaseViewSet):
 
 
 class OcorrenciaViewSet(BaseViewSet):
+    """Registros da criança (ocorridos e evoluções). Monitor e administrador escrevem;
+    quem escreveu (ou o administrador) edita; só o administrador exclui."""
+
     serializer_class = OcorrenciaSerializer
-    filterset_fields = ["crianca", "categoria"]
+    filterset_fields = {"crianca": ["exact"], "tipo": ["exact"], "categoria": ["exact"],
+                        "data": ["exact", "gte", "lte"]}
     search_fields = ["texto"]
 
     def get_queryset(self):
@@ -284,12 +288,43 @@ class OcorrenciaViewSet(BaseViewSet):
         )
 
     def get_permissions(self):
-        if self.action in ("update", "partial_update", "destroy"):
+        if self.action == "destroy":
             return [EhAdministrador()]
         return [IsAuthenticated()]
 
     def perform_create(self, serializer):
         serializer.save(autor=self.request.user)
+
+    def perform_update(self, serializer):
+        if not eh_administrador(self.request.user) and serializer.instance.autor_id != self.request.user.pk:
+            raise PermissionDenied("Só quem escreveu o registro (ou o administrador) pode editá-lo.")
+        serializer.save()
+
+
+class DiarioSalaViewSet(BaseViewSet):
+    """Diário das salas: uma página por sala e dia. O monitor lê e escreve só nas salas dele."""
+
+    serializer_class = DiarioSalaSerializer
+    filterset_fields = {"sala": ["exact"], "data": ["exact", "gte", "lte"]}
+    search_fields = ["texto"]
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+
+    def get_queryset(self):
+        consulta = DiarioSala.objects.select_related("sala", "autor", "atualizado_por")
+        if eh_administrador(self.request.user):
+            return consulta
+        return consulta.filter(sala__profissional=self.request.user)
+
+    def get_permissions(self):
+        if self.action == "destroy":
+            return [EhAdministrador()]
+        return [IsAuthenticated()]
+
+    def perform_create(self, serializer):
+        serializer.save(autor=self.request.user, atualizado_por=self.request.user)
+
+    def perform_update(self, serializer):
+        serializer.save(atualizado_por=self.request.user)
 
 
 def _turma_resumida(turma):

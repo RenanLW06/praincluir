@@ -7,7 +7,7 @@ from rest_framework.authtoken.models import Token
 from rest_framework.validators import UniqueValidator
 
 from .models import (
-    Auditoria, Crianca, DiaTurma, Matricula, Ocorrencia, Perfil, Presenca,
+    Auditoria, Crianca, DiarioSala, DiaTurma, Matricula, Ocorrencia, Perfil, Presenca,
     Realocacao, Sala, Situacao, Turma, Usuario,
 )
 from .permissions import eh_administrador
@@ -337,13 +337,29 @@ class PresencaSerializer(serializers.ModelSerializer):
         return super().update(instance, validated_data)
 
 
+def validar_data_nao_futura(valor):
+    if valor > timezone.localdate():
+        raise serializers.ValidationError("A data não pode ser no futuro.")
+    return valor
+
+
 class OcorrenciaSerializer(serializers.ModelSerializer):
+    """Registro da criança (ocorrido ou evolução)."""
+
     autor_nome = serializers.CharField(source="autor.nome", read_only=True)
 
     class Meta:
         model = Ocorrencia
-        fields = ["id", "crianca", "texto", "categoria", "autor", "autor_nome", "criado_em"]
-        read_only_fields = ["autor", "criado_em"]
+        fields = ["id", "crianca", "tipo", "data", "texto", "categoria", "autor", "autor_nome",
+                  "criado_em", "atualizado_em"]
+        read_only_fields = ["autor", "criado_em", "atualizado_em"]
+
+    def validate_data(self, valor):
+        return validar_data_nao_futura(valor)
+
+    def update(self, instance, validated_data):
+        validated_data.pop("crianca", None)  # o registro não muda de criança
+        return super().update(instance, validated_data)
 
     def validate_crianca(self, crianca):
         usuario = self.context["request"].user
@@ -359,6 +375,49 @@ class OcorrenciaSerializer(serializers.ModelSerializer):
 
     def validate_categoria(self, valor):
         return (valor or "").strip() or None
+
+
+class DiarioSalaSerializer(serializers.ModelSerializer):
+    """Diário da sala: uma página por dia."""
+
+    sala_nome = serializers.CharField(source="sala.nome", read_only=True)
+    autor_nome = serializers.CharField(source="autor.nome", read_only=True)
+    atualizado_por_nome = serializers.CharField(source="atualizado_por.nome", read_only=True)
+
+    class Meta:
+        model = DiarioSala
+        fields = ["id", "sala", "sala_nome", "data", "texto", "autor", "autor_nome",
+                  "atualizado_por", "atualizado_por_nome", "criado_em", "atualizado_em"]
+        read_only_fields = ["autor", "atualizado_por", "criado_em", "atualizado_em"]
+        validators = []  # a unicidade (sala, data) vira mensagem clara no validate
+
+    def validate_sala(self, sala):
+        usuario = self.context["request"].user
+        if not eh_administrador(usuario) and sala.profissional_id != usuario.pk:
+            raise serializers.ValidationError("Você só escreve no diário das suas salas.")
+        return sala
+
+    def validate_data(self, valor):
+        return validar_data_nao_futura(valor)
+
+    def validate_texto(self, valor):
+        valor = valor.strip()
+        if not valor:
+            raise serializers.ValidationError("Escreva como foi o dia.")
+        return valor
+
+    def validate(self, attrs):
+        if self.instance is None:
+            data = attrs.get("data") or timezone.localdate()
+            if DiarioSala.objects.filter(sala=attrs["sala"], data=data).exists():
+                raise serializers.ValidationError(
+                    {"data": ["Esta sala já tem um registro no diário neste dia: edite o que já existe."]})
+        return attrs
+
+    def update(self, instance, validated_data):
+        validated_data.pop("sala", None)  # sala e dia identificam a página
+        validated_data.pop("data", None)
+        return super().update(instance, validated_data)
 
 
 def _id_do_registro(registro, campo):

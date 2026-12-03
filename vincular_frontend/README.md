@@ -30,6 +30,8 @@ Se o PowerShell reclamar de "execução de scripts desabilitada" ao rodar o `npm
 |---|---|---|
 | Visão geral | Administrador | Total de crianças, salas ativas, turmas, presenças de hoje, acesso rápido e atividade recente (vem da auditoria) |
 | Presença | Administrador | Presença pela criança, na entrada: busca pelo nome, salas, aulas do dia e frequência |
+| Registros das crianças | Administrador e monitor | Botão **Registros** na lista de crianças: ocorridos e evoluções em linha do tempo |
+| Diário das salas | Administrador e monitor | Uma página por dia contando como foi a sala (também na tela de Salas, aba **Diário da sala**) |
 | Crianças | Administrador (edita) e monitor (só consulta as crianças das suas turmas, sem telefone) | Lista, busca, filtros, cadastro, edição com foto, desligar/reativar e exportação |
 | Salas e turmas | Administrador | Salas (com monitor), grade semanal de turmas por ano, capacidade e matrículas |
 | Importação | Administrador | Cadastro de crianças (`.xlsx`/`.csv`) e salas e turmas (planilhas dos dias): conferir e confirmar |
@@ -91,7 +93,7 @@ As cores ficam em `src/index.css` (bloco `@theme`): `marca-*` (vermelho), `fundo
 - Linha do tempo agrupada por dia (Hoje, Ontem, ...), com hora, o que aconteceu, sobre quem e quem fez.
   A cor indica a ação: verde (inclusão), laranja (alteração), vermelho (exclusão).
 - Filtros: **período** (hoje, 7 dias, 30 dias, tudo ou datas escolhidas), **assunto** (cadastro de crianças,
-  frequência, matrículas, salas e turmas, acessos, ocorrências), **ação**, **quem fez** e **criança** (busca por nome ou Código V).
+  frequência, matrículas, salas e turmas, acessos, registros das crianças, diário das salas), **ação**, **quem fez** e **criança** (busca por nome ou Código V).
 - Clique num registro para ver o **antes e depois** de cada campo, e os atalhos "Ver tudo de <criança>" e "Ver tudo de <pessoa>".
 - O histórico é preenchido pelo banco e não pode ser alterado nem apagado. Senhas nunca aparecem.
 - Na Visão geral, "Ver tudo →" na Atividade recente abre esta tela.
@@ -120,6 +122,16 @@ com o ano das turmas e a data a partir da qual as matrículas valem.
 
 O bloco D1 é o 1º tempo e o D2 o 2º: cada sala + dia + D vira uma turma. Não há limite de vagas nessa
 importação, e o que foge das regras (mais de um dia, duas salas no mesmo D) entra como está e aparece nos avisos.
+
+## Registros das crianças e diário das salas
+
+- **Registros da criança** (botão **Registros** em cada linha da tela de Crianças; para o monitor, clicar na criança já abre):
+  escolha **Evolução** (o que aprendeu, conquistou) ou **Ocorrido** (algo que aconteceu), a data e o texto. A linha do
+  tempo mostra quem escreveu e pode ser filtrada. Quem escreveu (ou o administrador) edita; só o administrador exclui.
+- **Diário das salas** (menu; para o administrador também em Salas › Por sala › **Diário da sala**): uma página por dia.
+  Escolha o dia (não dá para escrever no futuro), escreva como foi e salve; voltar ao mesmo dia abre a página para editar.
+  Ao lado ficam os dias já escritos. O monitor só vê as salas dele.
+- Tudo entra no **Histórico e auditoria**.
 
 ## Como a tela de presença funciona
 

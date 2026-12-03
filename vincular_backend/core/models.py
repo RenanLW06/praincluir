@@ -210,16 +210,42 @@ class Presenca(models.Model):
 
 
 class Ocorrencia(models.Model):
+    """Registro da criança: um ocorrido ou uma evolução, escrito por monitor ou administrador."""
+
+    class Tipo(models.TextChoices):
+        OCORRIDO = "ocorrido", "Ocorrido"
+        EVOLUCAO = "evolucao", "Evolução"
+
     crianca = models.ForeignKey(Crianca, on_delete=models.PROTECT, related_name="ocorrencias")
+    tipo = models.CharField(max_length=20, choices=Tipo.choices, default=Tipo.OCORRIDO)
+    data = models.DateField(default=timezone.localdate)  # dia do fato
     texto = models.TextField()
     categoria = models.CharField(max_length=100, null=True, blank=True)
     autor = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name="+")
     criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
 
     class Meta:
         db_table = "ocorrencia"
-        ordering = ["-criado_em"]
-        indexes = [models.Index(fields=["crianca", "-criado_em"])]
+        ordering = ["-data", "-criado_em"]
+        indexes = [models.Index(fields=["crianca", "-data"])]
+
+
+class DiarioSala(models.Model):
+    """Diário da sala: uma página por dia, escrita pelo monitor da sala ou pelo administrador."""
+
+    sala = models.ForeignKey(Sala, on_delete=models.PROTECT, related_name="diario")
+    data = models.DateField(default=timezone.localdate)
+    texto = models.TextField()
+    autor = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name="+")
+    atualizado_por = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name="+")
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "diario_sala"
+        ordering = ["-data"]
+        constraints = [models.UniqueConstraint(fields=["sala", "data"], name="uq_diario_sala_dia")]
 
 
 class Auditoria(models.Model):

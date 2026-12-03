@@ -5,6 +5,7 @@ import Login from "./Login.tsx";
 import TelaCriancas from "./TelaCriancas.tsx";
 import TelaHistorico from "./TelaHistorico.tsx";
 import TelaImportacao from "./TelaImportacao.tsx";
+import TelaDiario from "./TelaDiario.tsx";
 import TelaMonitores from "./TelaMonitores.tsx";
 import TelaPresenca from "./TelaPresenca.tsx";
 import TelaSalas from "./TelaSalas.tsx";
@@ -21,6 +22,7 @@ function Conteudo({ usuario, sair }: { usuario: Usuario; sair: () => Promise<voi
       {pagina === "criancas" && <TelaCriancas perfil={usuario.perfil} />}
       {pagina === "importacao" && <TelaImportacao />}
       {pagina === "salas" && <TelaSalas />}
+      {pagina === "diario" && <TelaDiario />}
       {pagina === "monitores" && <TelaMonitores euId={usuario.id} />}
       {pagina === "historico" && <TelaHistorico />}
     </Layout>

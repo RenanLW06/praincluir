@@ -7,6 +7,7 @@ import FormCrianca, { CAMPO_CSS, Iniciais } from "./FormCrianca.tsx";
 import Icone from "./Icones.tsx";
 import type { NomeIconeExtra } from "./Icones.tsx";
 import { Cabecalho } from "./Layout.tsx";
+import RegistrosCrianca from "./RegistrosCrianca.tsx";
 import type { Crianca, Pagina, Perfil } from "./tipos.ts";
 
 type Edicao = { crianca: Crianca | null } | null;
@@ -52,8 +53,10 @@ function Situacao({ ativo }: { ativo: boolean }) {
 }
 
 export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
-  // Monitor só consulta (e vê apenas as crianças das suas turmas, sem telefone).
+  // Monitor não edita o cadastro (e vê apenas as crianças das suas turmas, sem telefone),
+  // mas escreve os registros (ocorridos e evoluções) delas.
   const administrador = perfil === "administrador";
+  const [registrosDe, setRegistrosDe] = useState<Crianca | null>(null);
   const [busca, setBusca] = useState("");
   const [buscaAplicada, setBuscaAplicada] = useState("");
   const [ativo, setAtivo] = useState<FiltroCriancas["ativo"]>("true");
@@ -270,15 +273,16 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
         {lista.length > 0 && (
           <ul className="divide-y divide-stone-100">
             {lista.map((c) => (
-              <li key={c.id}>
+              <li key={c.id} className="flex items-stretch">
                 <button
                   type="button"
-                  disabled={!administrador}
                   onClick={() => {
                     setAviso(null);
-                    setEdicao({ crianca: c });
+                    if (administrador) setEdicao({ crianca: c });
+                    else setRegistrosDe(c);
                   }}
-                  className="group grid disabled:cursor-default disabled:hover:bg-transparent w-full grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-3 text-left hover:bg-amarelo-50/70 focus:bg-amarelo-50 focus:outline-none sm:grid-cols-[auto_2fr_2fr_1fr_auto]"
+                  title={administrador ? "Editar cadastro" : "Ver e escrever registros"}
+                  className="group grid min-w-0 flex-1 grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-3 text-left hover:bg-amarelo-50/70 focus:bg-amarelo-50 focus:outline-none sm:grid-cols-[auto_2fr_2fr_1fr_auto]"
                 >
                   <Iniciais nome={c.nome} foto={c.foto} />
                   <span className="min-w-0">
@@ -303,6 +307,16 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
                       </span>
                     )}
                   </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRegistrosDe(c)}
+                  aria-label={`Registros de ${c.nome}`}
+                  title="Ocorridos e evoluções"
+                  className="flex shrink-0 items-center gap-1.5 border-l border-stone-100 px-3 text-sm font-semibold text-laranja-700 hover:bg-laranja-50 sm:px-4"
+                >
+                  <Icone nome="diario" className="h-4 w-4" />
+                  <span className="hidden sm:inline">Registros</span>
                 </button>
               </li>
             ))}
@@ -337,6 +351,7 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
       {edicao && (
         <FormCrianca crianca={edicao.crianca} aoFechar={() => setEdicao(null)} aoSalvar={aoSalvar} />
       )}
+      {registrosDe && <RegistrosCrianca crianca={registrosDe} aoFechar={() => setRegistrosDe(null)} />}
     </div>
   );
 }

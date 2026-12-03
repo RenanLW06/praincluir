@@ -284,7 +284,7 @@ DECLARE
     t TEXT;
 BEGIN
     FOREACH t IN ARRAY ARRAY['usuario', 'crianca', 'sala', 'turma', 'matricula',
-                             'realocacao', 'presenca', 'ocorrencia']
+                             'realocacao', 'presenca', 'ocorrencia', 'diario_sala']
     LOOP
         EXECUTE format('DROP TRIGGER IF EXISTS aud_%1$s ON %1$I', t);
         EXECUTE format(

@@ -203,3 +203,33 @@ export interface PresencasDaCrianca {
   historico: RegistroPresenca[];
   resumo: { aulas: number; presente: number; ausente: number; ausente_justificada: number; frequencia: number | null };
 }
+
+/** Registro da criança: ocorrido ou evolução (tabela `ocorrencia`). */
+export type TipoRegistro = "evolucao" | "ocorrido";
+
+export interface RegistroCrianca {
+  id: number;
+  crianca: number;
+  tipo: TipoRegistro;
+  data: string; // AAAA-MM-DD, dia do fato
+  texto: string;
+  autor: number;
+  autor_nome: string;
+  criado_em: string;
+  atualizado_em: string;
+}
+
+/** Página do diário de uma sala (uma por dia). */
+export interface PaginaDiario {
+  id: number;
+  sala: number;
+  sala_nome: string;
+  data: string;
+  texto: string;
+  autor: number;
+  autor_nome: string;
+  atualizado_por: number;
+  atualizado_por_nome: string;
+  criado_em: string;
+  atualizado_em: string;
+}

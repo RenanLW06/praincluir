@@ -3,7 +3,7 @@
 API em **Django + Django REST Framework** com **PostgreSQL**.
 
 Escopo: cadastro de crianças, salas e turmas, matrícula com capacidade (6), realocação de um dia,
-presença com justificativa, ocorrências, importação/exportação de planilha, histórico e auditoria.
+presença com justificativa, registros das crianças (ocorridos e evoluções), diário das salas, importação/exportação de planilha, histórico e auditoria.
 
 ## Como rodar
 
@@ -34,7 +34,7 @@ Nas demais chamadas, envie o cabeçalho `Authorization: Token <token>`.
 | Perfil | Pode |
 |---|---|
 | **administrador** | tudo: cadastros, matrículas, realocações, planilhas, auditoria; vê telefone |
-| **monitor** | ver as crianças e turmas das suas salas (**sem telefone**), registrar ocorrências (a presença é só do administrador) |
+| **monitor** | ver as crianças e turmas das suas salas (**sem telefone**), escrever registros das crianças (ocorridos e evoluções) e o diário das suas salas (a presença é só do administrador) |
 
 O monitor é ligado às turmas pela sala (`sala.profissional`).
 
@@ -52,7 +52,8 @@ O monitor é ligado às turmas pela sala (`sala.profissional`).
 | `/api/criancas/{id}/presencas/` | **POST** (só administrador) `{"data": "...", "turma": 1, "situacao": "ausente_justificada", "justificativa": "..."}` marca uma aula da criança; sem `turma`, marca todas as aulas dela na data |
 | `/api/criancas/?search=...&com_salas=1` | lista de crianças com o campo `salas` ("Quarta · D1 · Judô"), para distinguir nomes iguais |
 | `/api/presencas/` | consulta de presenças (monitor: só das salas dele); criar, editar e excluir é só do administrador |
-| `/api/ocorrencias/` | comentários/ocorrências por criança |
+| `/api/ocorrencias/?crianca=&tipo=` | registros da criança: `tipo` = `evolucao` ou `ocorrido`, `data` (dia do fato, não pode ser futura), `texto`. Monitor e administrador escrevem; quem escreveu (ou o administrador) edita; só o administrador exclui |
+| `/api/diarios/?sala=&data=` | diário das salas: uma página por sala e dia (`sala`, `data`, `texto`). O monitor lê e escreve só nas salas dele; o administrador, em todas; só o administrador exclui |
 | `/api/auditoria/` | log somente leitura (admin). Filtros: `tabela`, `tabela__in=a,b`, `registro_id`, `usuario_id`, `acao`, `crianca=<id>` (tudo ligado à criança), `de`/`ate` (AAAA-MM-DD, horário local). Cada item traz `usuario_nome`, `crianca_id`, `crianca_nome` e `sala_nome` |
 | `POST /api/importacao/criancas/` | planilha `.xlsx` ou `.csv` no campo `arquivo`. Sem `?confirmar=1` só mostra a prévia |
 | `GET /api/importacao/criancas/modelo/` | baixa a planilha-modelo |

@@ -1,7 +1,7 @@
 import { mensagemDeErro } from "./erros.ts";
 import type {
   Crianca, DiaTurma, Matricula, Pagina, RegistroAuditoria, ResultadoImportacao, ResultadoMatriculas,
-  PresencasDaCrianca, ResumoOperacao, Sala, Sessao, Situacao, Turma, UsuarioResumo, Acesso, DadosAcesso,
+  PaginaDiario, PresencasDaCrianca, RegistroCrianca, ResumoOperacao, TipoRegistro, Sala, Sessao, Situacao, Turma, UsuarioResumo, Acesso, DadosAcesso,
 } from "./tipos.ts";
 
 // Em desenvolvimento, "/api" é repassado ao Django pelo Vite (veja vite.config.ts).
@@ -318,6 +318,42 @@ export const api = {
 
   alterarCapacidade(turmaId: number, capacidade: number): Promise<Turma> {
     return requisicao<Turma>(`/turmas/${turmaId}/`, { metodo: "PATCH", corpo: { capacidade } });
+  },
+
+  // ------------------------------------------------ registros da criança e diário das salas
+  registrosDaCrianca(criancaId: number, tipo: TipoRegistro | "" = "", pagina = 1): Promise<Pagina<RegistroCrianca>> {
+    const params = new URLSearchParams({ crianca: String(criancaId), page_size: "20", page: String(pagina) });
+    if (tipo) params.set("tipo", tipo);
+    return requisicao<Pagina<RegistroCrianca>>(`/ocorrencias/?${params.toString()}`);
+  },
+
+  salvarRegistro(id: number | null, corpo: Partial<Pick<RegistroCrianca, "crianca" | "tipo" | "data" | "texto">>): Promise<RegistroCrianca> {
+    return id === null
+      ? requisicao<RegistroCrianca>("/ocorrencias/", { metodo: "POST", corpo })
+      : requisicao<RegistroCrianca>(`/ocorrencias/${id}/`, { metodo: "PATCH", corpo });
+  },
+
+  excluirRegistro(id: number): Promise<null> {
+    return requisicao<null>(`/ocorrencias/${id}/`, { metodo: "DELETE" });
+  },
+
+  diarioDaSala(salaId: number, pagina = 1): Promise<Pagina<PaginaDiario>> {
+    return requisicao<Pagina<PaginaDiario>>(`/diarios/?sala=${salaId}&page_size=20&page=${pagina}`);
+  },
+
+  async diarioDoDia(salaId: number, data: string): Promise<PaginaDiario | null> {
+    const pagina = await requisicao<Pagina<PaginaDiario>>(`/diarios/?sala=${salaId}&data=${data}`);
+    return pagina.results[0] ?? null;
+  },
+
+  salvarDiario(id: number | null, corpo: Partial<Pick<PaginaDiario, "sala" | "data" | "texto">>): Promise<PaginaDiario> {
+    return id === null
+      ? requisicao<PaginaDiario>("/diarios/", { metodo: "POST", corpo })
+      : requisicao<PaginaDiario>(`/diarios/${id}/`, { metodo: "PATCH", corpo });
+  },
+
+  excluirDiario(id: number): Promise<null> {
+    return requisicao<null>(`/diarios/${id}/`, { metodo: "DELETE" });
   },
 
   excluirTurma(turmaId: number): Promise<null> {
