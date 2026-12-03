@@ -167,3 +167,28 @@ export interface DadosAcesso {
   salas: number[];
   password?: string;
 }
+
+/** Resposta da importação das planilhas dos dias (matrículas nas salas e turmas). */
+export interface ResultadoMatriculas {
+  aplicado: boolean;
+  ano: number;
+  inicio: string; // AAAA-MM-DD
+  arquivos: {
+    arquivo: string;
+    letra: string;
+    dia: string;
+    salas: number;
+    linhas: number;
+    abas_ignoradas: { aba: string; motivo: string }[];
+  }[];
+  salas: { nome: string; nova: boolean; variantes: string[]; criancas: number }[];
+  matriculas_novas: number;
+  ja_existiam: number;
+  criancas: number;
+  turmas_novas: number;
+  salas_novas: number;
+  criancas_novas: { nome: string; codigo_v: string | null; onde: string | null }[];
+  avisos: { onde: string; crianca: string; mensagem: string }[];
+  ignoradas: { onde: string; motivo: string }[];
+  mensagem: string;
+}

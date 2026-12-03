@@ -32,7 +32,7 @@ Se o PowerShell reclamar de "execução de scripts desabilitada" ao rodar o `npm
 | Presença | Administrador e monitor | Chamada por data e turma |
 | Crianças | Administrador (edita) e monitor (só consulta as crianças das suas turmas, sem telefone) | Lista, busca, filtros, cadastro, edição com foto, desligar/reativar e exportação |
 | Salas e turmas | Administrador | Salas (com monitor), grade semanal de turmas por ano, capacidade e matrículas |
-| Importação | Administrador | Planilha `.xlsx` ou `.csv`: conferir (prévia) e confirmar |
+| Importação | Administrador | Cadastro de crianças (`.xlsx`/`.csv`) e salas e turmas (planilhas dos dias): conferir e confirmar |
 | Monitores | Administrador | Acessos (monitores e administradores), senha, ativar/desativar e as salas de cada monitor |
 | Histórico e auditoria | Administrador | Linha do tempo de tudo o que foi incluído, alterado ou excluído, com filtros e o "antes e depois" |
 
@@ -104,6 +104,19 @@ que já existe (mesmo nome e nascimento), e ao final a tela lista os códigos ge
 
 A importação não reativa crianças desligadas (a tela avisa); use a tela de crianças.
 
+## Importação de salas e turmas (planilhas dos dias)
+
+Na Importação, escolha **Salas e turmas** e envie as planilhas oficiais de cada dia (pode ser as 5 de uma vez),
+com o ano das turmas e a data a partir da qual as matrículas valem.
+
+1. **Conferir** lê as planilhas (alguns segundos) e mostra: dias e abas lidas (e as ignoradas, por motivo),
+   as salas (novas e quais nomes de aba foram juntados), as crianças que serão cadastradas e os avisos.
+2. **Confirmar matrículas** cria as salas, as crianças, as turmas e as matrículas.
+
+A sala ocupa o bloco (D1 ou D2) todo: a criança entra no 1º e no 2º tempo; com duas salas no mesmo horário,
+uma fica em cada tempo. Não há limite de vagas nessa importação, e o que foge das regras (mais de um dia,
+D1 e D2 no mesmo dia, várias salas no mesmo horário) entra como está e aparece nos avisos.
+
 ## Como a tela de chamada funciona
 
 - Escolha a **data**: a tela mostra só as turmas que têm aula nesse dia (A = segunda ... E = sexta).
@@ -138,6 +151,8 @@ e inclua o endereço do front em `DJANGO_CORS_ORIGINS` no backend.
 | `src/TelaCriancas.tsx`, `src/FormCrianca.tsx` | Lista, cadastro e edição de crianças |
 | `src/criancaForm.ts` | Validação do formulário, o que mudou e erros por campo |
 | `src/TelaImportacao.tsx` | Importação de planilha (conferir e confirmar) |
+| `src/TelaImportacaoMatriculas.tsx` | Importação das planilhas dos dias (salas, turmas e matrículas) |
+| `src/ImportacaoComum.tsx` | Passos e cartões de número usados pelas duas importações |
 | `src/TelaSalas.tsx`, `src/salas.ts` | Salas, grade semanal de turmas, ocupação e matrículas |
 | `src/TelaMonitores.tsx`, `src/monitores.ts` | Acessos, salas de cada monitor e salas sem monitor |
 | `src/ui.tsx` | Peças comuns: aviso e janela (modal) |

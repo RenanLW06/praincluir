@@ -1,3 +1,4 @@
+import datetime as dt
 
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import update_last_login
@@ -13,7 +14,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import planilhas
+from . import importacao_matriculas, planilhas, planilhas_matriculas
 from .models import (
     Auditoria, Crianca, DiaTurma, Matricula, Ocorrencia, Presenca,
     Realocacao, Sala, Turma, Usuario,
@@ -28,6 +29,8 @@ from .serializers import (
 from .services import criancas_visiveis, lista_chamada, turmas_do_usuario, validar_data_da_turma
 
 TAMANHO_MAXIMO_PLANILHA = 5 * 1024 * 1024  # 5 MB
+TAMANHO_MAXIMO_PLANILHA_DIA = 15 * 1024 * 1024  # as planilhas dos dias têm muitas colunas de presença
+MAXIMO_PLANILHAS_DIA = 10
 
 
 class ContextoAuditoriaMixin:
@@ -462,6 +465,61 @@ class ImportacaoCriancasView(ContextoAuditoriaMixin, APIView):
             "semelhantes": len(semelhantes),
             "mensagem": (
                 "Importação concluída." if aplicado
+                else "Prévia: nada foi gravado. Envie com ?confirmar=1 para aplicar."
+            ),
+        })
+
+
+class ImportacaoMatriculasView(ContextoAuditoriaMixin, APIView):
+    """POST multipart com um ou mais `arquivos` (.xlsx de cada dia), `ano` e `inicio` (AAAA-MM-DD).
+
+    Cada aba é uma sala e os blocos D1/D2 são os horários. Sem `?confirmar=1` só mostra a
+    prévia; com `?confirmar=1` cria as salas, as crianças que faltam, as turmas e as
+    matrículas. Grava como está na planilha: sem limite de vagas e sem as regras de mesmo
+    dia/horário (o que foge da regra aparece em `avisos`).
+    """
+
+    permission_classes = [EhAdministrador]
+    parser_classes = [MultiPartParser]
+
+    def post(self, request):
+        arquivos = request.FILES.getlist("arquivos")
+        if not arquivos:
+            return Response({"detail": "Envie as planilhas no campo 'arquivos'."}, status=400)
+        if len(arquivos) > MAXIMO_PLANILHAS_DIA:
+            return Response({"detail": f"Envie no máximo {MAXIMO_PLANILHAS_DIA} planilhas de uma vez."}, status=400)
+        grandes = [a.name for a in arquivos if a.size > TAMANHO_MAXIMO_PLANILHA_DIA]
+        if grandes:
+            return Response({"detail": "Arquivo maior que 15 MB: " + ", ".join(grandes) + "."}, status=400)
+
+        hoje = timezone.localdate()
+        try:
+            ano = int(request.data.get("ano") or hoje.year)
+            inicio = dt.date.fromisoformat(request.data.get("inicio") or hoje.isoformat())
+        except ValueError:
+            return Response({"detail": "Ano ou data de início inválidos."}, status=400)
+        if not 2000 <= ano <= 2100:
+            return Response({"detail": "Ano inválido."}, status=400)
+
+        try:
+            lidas = [planilhas_matriculas.ler_planilha_do_dia(a.read(), a.name) for a in arquivos]
+        except planilhas.ErroPlanilha as exc:
+            return Response({"detail": str(exc)}, status=400)
+
+        plano = importacao_matriculas.planejar(lidas, ano)
+        resumo = importacao_matriculas.resumir(plano, lidas)
+        confirmar = request.query_params.get("confirmar") in ("1", "true", "sim")
+        if confirmar and plano["plano"]:
+            resumo["criancas_novas"] = importacao_matriculas.gravar(plano, ano, inicio)
+        aplicado = confirmar and bool(plano["plano"])
+        return Response({
+            **resumo,
+            "ano": ano,
+            "inicio": inicio.isoformat(),
+            "aplicado": aplicado,
+            "mensagem": (
+                "Matrículas gravadas." if aplicado
+                else "Nada novo para gravar." if not plano["plano"]
                 else "Prévia: nada foi gravado. Envie com ?confirmar=1 para aplicar."
             ),
         })

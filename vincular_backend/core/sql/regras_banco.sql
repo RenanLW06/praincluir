@@ -79,6 +79,12 @@ DECLARE
     t   turma%ROWTYPE;
     qtd INT;
 BEGIN
+    -- A importação das planilhas dos dias grava as matrículas como estão (sem limite
+    -- de vagas nem regras de dia/horário/tempo). Vale só dentro daquela transação.
+    IF current_setting('app.importando_matriculas', true) = 'on' THEN
+        RETURN NEW;
+    END IF;
+
     -- Trava a turma para evitar duas matrículas simultâneas na última vaga.
     SELECT * INTO t FROM turma WHERE id = NEW.turma_id FOR UPDATE;
 
