@@ -5,5 +5,3 @@ media/
 .env
 *.xlsx
 
-# cópia do projeto criada por engano dentro do backend
-iprede/

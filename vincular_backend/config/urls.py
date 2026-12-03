@@ -1,10 +1,7 @@
-from django.conf import settings
-from django.conf.urls.static import static
 from django.urls import include, path
 
+# As fotos das crianças NÃO são servidas como arquivos públicos (nem em desenvolvimento):
+# saem só por /api/criancas/<id>/foto/, para quem está logado e pode ver a criança.
 urlpatterns = [
     path("api/", include("core.urls")),
 ]
-
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

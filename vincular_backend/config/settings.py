@@ -31,7 +31,6 @@ INSTALLED_APPS = [
     "django.contrib.auth",
     "corsheaders",
     "rest_framework",
-    "rest_framework.authtoken",
     "django_filters",
     "core",
 ]
@@ -40,6 +39,7 @@ MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -72,12 +72,68 @@ USE_I18N = True
 USE_TZ = True
 
 MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = Path(env("DJANGO_MEDIA_ROOT", str(BASE_DIR / "media")))
+STATIC_URL = "/static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# Fotos: até 5 MB (o arquivo inteiro é conferido como imagem pelo Pillow).
+TAMANHO_MAXIMO_FOTO = 5 * 1024 * 1024
+DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
+
+# Sessões: expiram depois de um tempo sem uso e, de qualquer forma, após um prazo máximo.
+SESSAO_INATIVIDADE_HORAS = int(env("SESSAO_INATIVIDADE_HORAS", "8"))
+SESSAO_DURACAO_MAXIMA_DIAS = int(env("SESSAO_DURACAO_MAXIMA_DIAS", "7"))
+
+# Cache no próprio Postgres: os limites de tentativa de login valem para todos os
+# processos do servidor (a tabela é criada pela migração 0006).
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "cache_django",
+    }
+}
+
+# ------------------------------------------------------------------ produção (HTTPS)
+# Atrás do nginx (docker-compose.prod.yml), que repassa o cabeçalho X-Forwarded-Proto.
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = env("DJANGO_SSL_REDIRECT", "1") == "1"
+    SECURE_HSTS_SECONDS = int(env("DJANGO_HSTS_SECONDS", "31536000"))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = env("DJANGO_HSTS_SUBDOMAINS", "0") == "1"
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_REDIRECT_EXEMPT = [r"^api/saude/$"]  # verificação de saúde interna, sem HTTPS
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
+X_FRAME_OPTIONS = "DENY"
+CSRF_TRUSTED_ORIGINS = env_lista("DJANGO_CSRF_ORIGINS")
+# A API não usa cookies (o login vai no cabeçalho Authorization), então CSRF não se aplica;
+# HSTS em subdomínios (DJANGO_HSTS_SUBDOMAINS) e a lista de pré-carregamento são escolhas de quem cuida do domínio.
+SILENCED_SYSTEM_CHECKS = ["security.W003", "security.W005", "security.W021"]
+
+# ------------------------------------------------------------------ logs
+# Tudo vai para a saída padrão (o Docker guarda e gira os logs). Erros 500 aparecem com o traceback.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "simples": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"},
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "simples"},
+    },
+    "root": {"handlers": ["console"], "level": env("DJANGO_LOG_LEVEL", "INFO")},
+    "loggers": {
+        "django.request": {"handlers": ["console"], "level": "WARNING", "propagate": False},
+        "django.db.backends": {"level": "WARNING"},
+    },
+}
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.TokenAuthentication"],
+    "DEFAULT_AUTHENTICATION_CLASSES": ["core.autenticacao.SessaoAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PAGINATION_CLASS": "core.paginacao.PaginacaoPadrao",
@@ -87,4 +143,11 @@ REST_FRAMEWORK = {
         "rest_framework.filters.OrderingFilter",
     ],
     "EXCEPTION_HANDLER": "core.errors.tratar_excecoes",
+    # Login: no máximo 10 tentativas por minuto por endereço e 20 por hora para o mesmo acesso.
+    "DEFAULT_THROTTLE_RATES": {
+        "login_ip": env("LIMITE_LOGIN_IP", "10/min"),
+        "login_conta": env("LIMITE_LOGIN_CONTA", "20/hour"),
+    },
+    # Quantos proxies (nginx) há na frente: o IP real vem do X-Forwarded-For.
+    "NUM_PROXIES": int(env("DJANGO_NUM_PROXIES", "0")) or None,
 }

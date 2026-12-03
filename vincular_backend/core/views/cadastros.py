@@ -1,0 +1,200 @@
+"""Usuários, crianças, salas, turmas, matrículas e realocações."""
+import mimetypes
+
+from django.db.models import Count, Q
+from django.http import FileResponse, Http404
+from django.utils import timezone
+from rest_framework import serializers
+from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+
+from ..models import Auditoria, DiaTurma, Matricula, Presenca, Realocacao, Sala, Usuario
+from ..permissions import AdminEscreveDemaisLeem, EhAdministrador, eh_administrador
+from ..serializers import (
+    CriancaMonitorSerializer,
+    CriancaSerializer,
+    DiaTurmaSerializer,
+    MatriculaSerializer,
+    PresencaDaCriancaEntradaSerializer,
+    RealocacaoSerializer,
+    SalaSerializer,
+    TurmaSerializer,
+    UsuarioSerializer,
+)
+from ..services import criancas_visiveis, esta_na_chamada, turmas_do_usuario, validar_data_da_turma
+from .auditoria import _filtro_auditoria_da_crianca, _pagina_de_auditoria
+from .base import NOMES_DIAS_CURTOS, BaseViewSet, _data_da_query
+from .presenca import _presencas_da_crianca
+
+
+class UsuarioViewSet(BaseViewSet):
+    queryset = Usuario.objects.order_by("nome").prefetch_related("salas")
+    serializer_class = UsuarioSerializer
+    permission_classes = [EhAdministrador]
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]  # desativar em vez de apagar
+    filterset_fields = ["perfil", "ativo"]
+    search_fields = ["nome", "login"]
+
+
+class CriancaViewSet(BaseViewSet):
+    permission_classes = [AdminEscreveDemaisLeem]
+    parser_classes = [JSONParser, MultiPartParser, FormParser]  # multipart para a foto
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]  # desligar = ativo=false
+    filterset_fields = {"ativo": ["exact"], "distrito": ["exact"]}
+    search_fields = ["nome", "codigo_v", "responsavel", "codigo_rm"]
+    ordering_fields = ["nome", "data_nascimento", "codigo_v"]
+
+    def get_queryset(self):
+        consulta = criancas_visiveis(self.request.user)
+        if self.request.query_params.get("sem_turma") in ("1", "true"):
+            consulta = consulta.exclude(matriculas__data_fim__isnull=True)  # "sem grupo"
+        return consulta
+
+    def get_serializer_class(self):
+        if eh_administrador(self.request.user):
+            return CriancaSerializer
+        return CriancaMonitorSerializer
+
+    def list(self, request, *args, **kwargs):
+        resposta = super().list(request, *args, **kwargs)
+        if request.query_params.get("com_salas") in ("1", "true"):
+            # Ajuda a distinguir crianças de mesmo nome: as salas de cada uma ("Quarta · D1 · Judô").
+            lista = resposta.data["results"] if isinstance(resposta.data, dict) else resposta.data
+            salas = {item["id"]: [] for item in lista}
+            matriculas = (
+                Matricula.objects.filter(crianca_id__in=salas, data_fim__isnull=True,
+                                         turma__in=turmas_do_usuario(request.user))
+                .select_related("turma__sala", "turma__letra")
+                .order_by("turma__letra__dia_semana", "turma__horario")
+            )
+            for m in matriculas:
+                dia = NOMES_DIAS_CURTOS.get(m.turma.letra.dia_semana, m.turma.letra_id)
+                salas[m.crianca_id].append(f"{dia} · {m.turma.horario} · {m.turma.sala.nome}")
+            for item in lista:
+                item["salas"] = salas[item["id"]]
+        return resposta
+
+    @action(detail=True, methods=["get"], permission_classes=[IsAuthenticated])
+    def foto(self, request, pk=None):
+        """A foto só é entregue a quem está logado e pode ver a criança (monitor: só as suas)."""
+        crianca = self.get_object()
+        if not crianca.foto:
+            raise Http404
+        try:
+            arquivo = crianca.foto.open("rb")
+        except FileNotFoundError as exc:
+            raise Http404 from exc
+        tipo = mimetypes.guess_type(crianca.foto.name)[0] or "application/octet-stream"
+        resposta = FileResponse(arquivo, content_type=tipo)
+        # A URL muda quando a foto muda (?v=...), então pode ficar no cache do navegador, só dele.
+        resposta["Cache-Control"] = "private, max-age=604800"
+        return resposta
+
+    @action(detail=True, methods=["get"], permission_classes=[EhAdministrador])
+    def historico(self, request, pk=None):
+        crianca = self.get_object()
+        consulta = Auditoria.objects.filter(_filtro_auditoria_da_crianca(crianca.pk))
+        return _pagina_de_auditoria(self, consulta)
+
+    @action(detail=True, methods=["get", "post"], permission_classes=[IsAuthenticated])
+    def presencas(self, request, pk=None):
+        """Presença pela criança (é assim que o administrador faz a chamada, na entrada).
+
+        GET `?data=` (padrão: hoje) e `?ano=` (padrão: o ano da data): salas da criança, as aulas
+        dela nessa data (com a situação já marcada) e o histórico do ano, com o resumo.
+        O monitor pode consultar (só as salas dele); marcar é só do administrador.
+        POST {data, turma, situacao, justificativa}: marca uma aula. Sem `turma`, marca todas as
+        aulas da criança nessa data. Devolve o mesmo que o GET.
+        """
+        if request.method == "POST" and not eh_administrador(request.user):
+            raise PermissionDenied("Só o administrador registra presença.")
+        crianca = self.get_object()  # monitor só alcança as crianças das suas turmas
+        turmas = turmas_do_usuario(request.user)
+        if request.method == "POST":
+            entrada = PresencaDaCriancaEntradaSerializer(data=request.data)
+            entrada.is_valid(raise_exception=True)
+            dados = entrada.validated_data
+            data = dados["data"]
+            if dados.get("turma") is None:
+                alvos = [a["turma"] for a in _presencas_da_crianca(crianca, turmas, data, data.year)["aulas"]]
+                if not alvos:
+                    raise serializers.ValidationError({"data": ["A criança não tem aula nesta data."]})
+            else:
+                alvos = [dados["turma"]]
+            for turma_id in alvos:
+                turma = turmas.select_related("letra").filter(pk=turma_id).first()
+                if turma is None:
+                    raise serializers.ValidationError({"turma": ["Turma não encontrada."]})
+                validar_data_da_turma(turma, data)
+                if not esta_na_chamada(turma.pk, data, crianca.pk):
+                    raise serializers.ValidationError(
+                        {"turma": ["A criança não tem aula nesta turma nesta data."]})
+                Presenca.objects.update_or_create(
+                    crianca=crianca, turma=turma, data=data,
+                    defaults={"situacao": dados["situacao"], "justificativa": dados["justificativa"],
+                              "registrado_por": request.user},
+                )
+        else:
+            data = _data_da_query(request, padrao=timezone.localdate())
+        ano = request.query_params.get("ano")
+        ano = int(ano) if ano and ano.isdigit() else data.year
+        return Response(_presencas_da_crianca(crianca, turmas, data, ano))
+
+
+class SalaViewSet(BaseViewSet):
+    queryset = Sala.objects.select_related("profissional")
+    serializer_class = SalaSerializer
+    permission_classes = [AdminEscreveDemaisLeem]
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]
+    filterset_fields = ["ativa", "profissional"]
+    search_fields = ["nome"]
+
+
+class DiaTurmaViewSet(BaseViewSet):
+    queryset = DiaTurma.objects.all()
+    serializer_class = DiaTurmaSerializer
+    permission_classes = [AdminEscreveDemaisLeem]
+    pagination_class = None
+
+
+class TurmaViewSet(BaseViewSet):
+    serializer_class = TurmaSerializer
+    permission_classes = [AdminEscreveDemaisLeem]
+    filterset_fields = ["sala", "letra", "horario", "ano"]
+
+    def get_queryset(self):
+        return (
+            turmas_do_usuario(self.request.user)
+            .select_related("sala", "letra")
+            .annotate(ocupadas=Count("matriculas", filter=Q(matriculas__data_fim__isnull=True)))
+        )
+
+
+class MatriculaViewSet(BaseViewSet):
+    queryset = Matricula.objects.select_related("crianca", "turma").order_by("crianca__nome")
+    serializer_class = MatriculaSerializer
+    permission_classes = [EhAdministrador]
+    filterset_fields = ["crianca", "turma"]
+
+    def get_queryset(self):
+        consulta = super().get_queryset()
+        ativa = self.request.query_params.get("ativa")
+        if ativa in ("1", "true"):
+            consulta = consulta.filter(data_fim__isnull=True)
+        elif ativa in ("0", "false"):
+            consulta = consulta.filter(data_fim__isnull=False)
+        return consulta
+
+
+class RealocacaoViewSet(BaseViewSet):
+    queryset = Realocacao.objects.select_related("crianca")
+    serializer_class = RealocacaoSerializer
+    permission_classes = [EhAdministrador]
+    filterset_fields = {"crianca": ["exact"], "turma_origem": ["exact"], "turma_destino": ["exact"],
+                        "data": ["exact", "gte", "lte"]}
+
+    def perform_create(self, serializer):
+        serializer.save(realizada_por=self.request.user)

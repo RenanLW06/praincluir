@@ -142,6 +142,26 @@ async function baixar(caminho: string, nomePadrao: string): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// Fotos das crianças: a API só entrega com login, então baixamos com o token e
+// guardamos um endereço local (blob:) por foto, enquanto a página estiver aberta.
+const fotosBaixadas = new Map<string, Promise<string>>();
+
+/** Endereço exibível de uma foto protegida ("/api/criancas/1/foto/?v=..."). */
+export function carregarFoto(url: string): Promise<string> {
+  if (url.startsWith("blob:") || url.startsWith("data:")) return Promise.resolve(url);
+  const caminho = url.replace(/^\/api(?=\/)/, "");
+  let pendente = fotosBaixadas.get(caminho);
+  if (!pendente) {
+    pendente = enviar(caminho, {}, "image/*").then(async (resposta) => {
+      if (!resposta.ok) throw await lerErro(resposta);
+      return URL.createObjectURL(await resposta.blob());
+    });
+    pendente.catch(() => fotosBaixadas.delete(caminho)); // tenta de novo na próxima vez
+    fotosBaixadas.set(caminho, pendente);
+  }
+  return pendente;
+}
+
 export interface FiltroCriancas {
   busca?: string;
   ativo?: "" | "true" | "false";
@@ -275,10 +295,6 @@ export const api = {
 
   nomesUsuarios(): Promise<Record<number, string>> {
     return nomesPorId("/usuarios/?page_size=500");
-  },
-
-  nomesCriancas(): Promise<Record<number, string>> {
-    return nomesPorId("/criancas/?page_size=500");
   },
 
   // ------------------------------------------------ salas, turmas e matrículas

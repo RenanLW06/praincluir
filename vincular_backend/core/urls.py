@@ -17,6 +17,7 @@ router.register("diarios", views.DiarioSalaViewSet, basename="diario")
 router.register("auditoria", views.AuditoriaViewSet, basename="auditoria")
 
 urlpatterns = [
+    path("saude/", views.saude),
     path("auth/login/", views.LoginView.as_view()),
     path("auth/logout/", views.LogoutView.as_view()),
     path("auth/eu/", views.EuView.as_view()),

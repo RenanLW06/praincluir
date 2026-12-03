@@ -50,9 +50,11 @@ export default function Dashboard({ aoNavegar }: { aoNavegar: (pagina: Pagina) =
         if (!cancelado) setErro(textoDoErro(e));
       });
 
-    Promise.all([api.atividadeRecente(), api.nomesUsuarios(), api.nomesCriancas()])
-      .then(([registros, usuarios, criancas]) => {
-        if (!cancelado) setAtividades(registros.map((r) => descreverAtividade(r, { usuarios, criancas })));
+    // Os nomes (criança e quem fez) já vêm resolvidos pela API de auditoria.
+    api
+      .atividadeRecente()
+      .then((registros) => {
+        if (!cancelado) setAtividades(registros.map((r) => descreverAtividade(r)));
       })
       .catch((e: unknown) => {
         if (!cancelado) {

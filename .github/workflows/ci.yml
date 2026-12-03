@@ -1,0 +1,91 @@
+# Testes automáticos a cada push e pull request.
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    name: Backend (Django)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: vincular
+          POSTGRES_USER: vincular
+          POSTGRES_PASSWORD: vincular
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U vincular"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: vincular_backend
+    env:
+      DJANGO_DEBUG: "1"
+      DB_HOST: localhost
+      DB_USER: vincular
+      DB_PASSWORD: vincular
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: vincular_backend/requirements.txt
+      - run: pip install -r requirements.txt ruff
+      - name: Verificar o código (ruff)
+        run: ruff check .
+      - name: Migrações em dia
+        run: python manage.py makemigrations --check --dry-run
+      - name: Testes
+        run: python manage.py test
+      - name: Configuração de produção
+        env:
+          DJANGO_DEBUG: "0"
+          DJANGO_SECRET_KEY: chave-so-para-a-verificacao-do-ci-com-mais-de-cinquenta-caracteres-aleatorios
+          DJANGO_ALLOWED_HOSTS: exemplo.org
+        run: python manage.py check --deploy --fail-level WARNING
+
+  frontend:
+    name: Frontend (React)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: vincular_frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: vincular_frontend/package-lock.json
+      - run: npm ci
+      - name: Verificar o código (ESLint)
+        run: npm run lint
+      - name: Tipos (TypeScript)
+        run: npm run typecheck
+      - name: Testes
+        run: npm test
+      - name: Build
+        run: npm run build
+
+  docker:
+    name: Imagens de produção
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build da API
+        run: docker build -t vincular-api vincular_backend
+      - name: Build do site
+        run: docker build -t vincular-web vincular_frontend
+      - name: docker-compose.prod.yml válido
+        working-directory: deploy
+        env:
+          DOMINIO: exemplo.org
+          DJANGO_SECRET_KEY: x
+          DB_PASSWORD: x
+        run: docker compose -f docker-compose.prod.yml config -q

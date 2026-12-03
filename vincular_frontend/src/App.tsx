@@ -1,15 +1,20 @@
+import { lazy, Suspense } from "react";
+
 import { useAuth } from "./AuthContext.tsx";
-import Dashboard from "./Dashboard.tsx";
 import Layout from "./Layout.tsx";
 import Login from "./Login.tsx";
-import TelaCriancas from "./TelaCriancas.tsx";
-import TelaHistorico from "./TelaHistorico.tsx";
-import TelaImportacao from "./TelaImportacao.tsx";
-import TelaDiario from "./TelaDiario.tsx";
-import TelaMonitores from "./TelaMonitores.tsx";
-import TelaPresenca from "./TelaPresenca.tsx";
-import TelaRelatorios from "./TelaRelatorios.tsx";
-import TelaSalas from "./TelaSalas.tsx";
+
+// Cada tela é baixada só quando é aberta: o primeiro carregamento fica bem menor
+// (ajuda no celular com internet fraca).
+const Dashboard = lazy(() => import("./Dashboard.tsx"));
+const TelaCriancas = lazy(() => import("./TelaCriancas.tsx"));
+const TelaDiario = lazy(() => import("./TelaDiario.tsx"));
+const TelaHistorico = lazy(() => import("./TelaHistorico.tsx"));
+const TelaImportacao = lazy(() => import("./TelaImportacao.tsx"));
+const TelaMonitores = lazy(() => import("./TelaMonitores.tsx"));
+const TelaPresenca = lazy(() => import("./TelaPresenca.tsx"));
+const TelaRelatorios = lazy(() => import("./TelaRelatorios.tsx"));
+const TelaSalas = lazy(() => import("./TelaSalas.tsx"));
 import { usePagina } from "./usePagina.ts";
 import type { Usuario } from "./tipos.ts";
 
@@ -18,15 +23,17 @@ function Conteudo({ usuario, sair }: { usuario: Usuario; sair: () => Promise<voi
 
   return (
     <Layout usuario={usuario} pagina={pagina} aoNavegar={ir} aoSair={() => void sair()}>
-      {pagina === "visao" && <Dashboard aoNavegar={ir} />}
-      {pagina === "presenca" && <TelaPresenca />}
-      {pagina === "criancas" && <TelaCriancas perfil={usuario.perfil} />}
-      {pagina === "importacao" && <TelaImportacao />}
-      {pagina === "salas" && <TelaSalas />}
-      {pagina === "relatorios" && <TelaRelatorios />}
-      {pagina === "diario" && <TelaDiario />}
-      {pagina === "monitores" && <TelaMonitores euId={usuario.id} />}
-      {pagina === "historico" && <TelaHistorico />}
+      <Suspense fallback={<p className="py-16 text-center text-stone-500">Carregando...</p>}>
+        {pagina === "visao" && <Dashboard aoNavegar={ir} />}
+        {pagina === "presenca" && <TelaPresenca />}
+        {pagina === "criancas" && <TelaCriancas perfil={usuario.perfil} />}
+        {pagina === "importacao" && <TelaImportacao />}
+        {pagina === "salas" && <TelaSalas />}
+        {pagina === "relatorios" && <TelaRelatorios />}
+        {pagina === "diario" && <TelaDiario />}
+        {pagina === "monitores" && <TelaMonitores euId={usuario.id} />}
+        {pagina === "historico" && <TelaHistorico />}
+      </Suspense>
     </Layout>
   );
 }
