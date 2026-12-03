@@ -59,3 +59,45 @@ export function porcentagem(ocupadas: number, capacidade: number): number {
   if (capacidade <= 0) return 0;
   return Math.min(100, Math.round((ocupadas / capacidade) * 100));
 }
+
+// ---------------------------------------------------------------- busca e filtros das salas
+
+export type FiltroSituacao = "todas" | "com_vagas" | "lotadas" | "sem_turmas" | "sem_monitor";
+
+export const FILTROS_SITUACAO: { valor: FiltroSituacao; rotulo: string }[] = [
+  { valor: "todas", rotulo: "Todas" },
+  { valor: "com_vagas", rotulo: "Com vagas" },
+  { valor: "lotadas", rotulo: "Com turma lotada" },
+  { valor: "sem_turmas", rotulo: "Sem turmas" },
+  { valor: "sem_monitor", rotulo: "Sem monitor" },
+];
+
+function semAcento(texto: string): string {
+  return texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
+
+/** Filtra as salas pela busca (nome ou monitor, sem acento), situação e se mostra as inativas. */
+export function filtrarSalas<S extends { id: number; nome: string; ativa: boolean; profissional: number | null; profissional_nome?: string | null }>(
+  salas: S[],
+  turmas: Turma[],
+  filtro: { busca: string; situacao: FiltroSituacao; inativas: boolean },
+): S[] {
+  const termo = semAcento(filtro.busca.trim());
+  return salas.filter((s) => {
+    if (!filtro.inativas && !s.ativa) return false;
+    if (termo && ![s.nome, s.profissional_nome ?? ""].some((t) => semAcento(t).includes(termo))) return false;
+    const daSala = turmas.filter((t) => t.sala === s.id);
+    switch (filtro.situacao) {
+      case "com_vagas":
+        return daSala.some((t) => (t.ocupadas ?? 0) < t.capacidade);
+      case "lotadas":
+        return daSala.some((t) => (t.ocupadas ?? 0) >= t.capacidade);
+      case "sem_turmas":
+        return daSala.length === 0;
+      case "sem_monitor":
+        return s.profissional === null;
+      default:
+        return true;
+    }
+  });
+}
