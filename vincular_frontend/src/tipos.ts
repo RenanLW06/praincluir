@@ -29,34 +29,11 @@ export interface Turma {
 
 export type Situacao = "presente" | "ausente" | "ausente_justificada";
 
-export interface ItemChamada {
-  crianca: number;
-  nome: string;
-  codigo_v: string;
-  realocada: boolean;
-  situacao: Situacao | null;
-  justificativa: string | null;
-}
-
-export interface ChamadaDia {
-  turma: number;
-  sala: string;
-  data: string; // AAAA-MM-DD
-  capacidade: number;
-  criancas: ItemChamada[];
-}
-
 export interface Pagina<T> {
   count: number;
   next: string | null;
   previous: string | null;
   results: T[];
-}
-
-export interface RegistroChamada {
-  crianca: number;
-  situacao: Situacao;
-  justificativa?: string;
 }
 
 export interface RegistroAuditoria {

@@ -93,7 +93,7 @@ function FormSala({ sala, monitores, aoFechar, aoSalvar }: {
             ))}
           </select>
           <span className="mt-1 block text-xs font-normal text-stone-500">
-            O monitor vê as turmas desta sala e faz a chamada delas.
+            O monitor vê as crianças das turmas desta sala.
           </span>
         </label>
         {sala && (
@@ -209,7 +209,7 @@ function PainelTurma({ turma, dia, aoFechar, aoMudar }: {
   const nivel = nivelOcupacao(ocupadas, turma.capacidade);
 
   function sair(m: Matricula) {
-    // Feita hoje por engano: desfaz. Senão, encerra hoje (a criança sai das chamadas depois de hoje).
+    // Feita hoje por engano: desfaz. Senão, encerra hoje (a criança sai das listas de presença depois de hoje).
     if (m.data_inicio >= hoje) {
       if (!window.confirm(`Desfazer a matrícula de ${m.crianca_nome}, feita hoje?`)) return;
       void executar(() => api.removerMatricula(m.id), `Matrícula de ${m.crianca_nome} desfeita.`);
@@ -806,7 +806,7 @@ export default function TelaSalas() {
                     <div>
                       <h2 className="text-2xl font-extrabold">{sala.nome}</h2>
                       <p className="text-sm text-stone-500">
-                        {sala.profissional_nome ? `Monitor: ${sala.profissional_nome}` : "Sem monitor: ninguém faz a chamada destas turmas ainda."}
+                        {sala.profissional_nome ? `Monitor: ${sala.profissional_nome}` : "Sem monitor: nenhum monitor vê as crianças destas turmas ainda."}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">

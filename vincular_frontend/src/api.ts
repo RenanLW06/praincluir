@@ -1,6 +1,6 @@
 import { mensagemDeErro } from "./erros.ts";
 import type {
-  ChamadaDia, Crianca, DiaTurma, Matricula, Pagina, RegistroAuditoria, RegistroChamada, ResultadoImportacao, ResultadoMatriculas,
+  Crianca, DiaTurma, Matricula, Pagina, RegistroAuditoria, ResultadoImportacao, ResultadoMatriculas,
   PresencasDaCrianca, ResumoOperacao, Sala, Sessao, Situacao, Turma, UsuarioResumo, Acesso, DadosAcesso,
 } from "./tipos.ts";
 
@@ -180,10 +180,6 @@ export const api = {
     return pagina.results;
   },
 
-  chamada(turmaId: number, data: string): Promise<ChamadaDia> {
-    return requisicao<ChamadaDia>(`/turmas/${turmaId}/chamada/?data=${data}`);
-  },
-
   presencasDaCrianca(criancaId: number, data: string, ano?: number): Promise<PresencasDaCrianca> {
     const params = new URLSearchParams({ data });
     if (ano) params.set("ano", String(ano));
@@ -192,7 +188,7 @@ export const api = {
 
   marcarPresenca(
     criancaId: number,
-    marcacao: { data: string; turma: number; situacao: Situacao; justificativa?: string | null },
+    marcacao: { data: string; turma?: number; situacao: Situacao; justificativa?: string | null }, // sem turma: todas as aulas do dia
     ano?: number,
   ): Promise<PresencasDaCrianca> {
     const sufixo = ano ? `?ano=${ano}` : "";
@@ -252,13 +248,6 @@ export const api = {
 
   exportarCriancas(somenteAtivas: boolean): Promise<void> {
     return baixar(`/exportacao/criancas/${somenteAtivas ? "?ativo=1" : ""}`, "criancas.xlsx");
-  },
-
-  salvarChamada(turmaId: number, data: string, registros: RegistroChamada[]): Promise<ChamadaDia> {
-    return requisicao<ChamadaDia>(`/turmas/${turmaId}/chamada/`, {
-      metodo: "POST",
-      corpo: { data, registros },
-    });
   },
 
   // ------------------------------------------------ visão geral (painel)

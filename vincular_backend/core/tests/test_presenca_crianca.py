@@ -66,6 +66,14 @@ class PresencaDaCriancaTests(BaseApi):
         self.assertEqual(self.marcar(self.admin_api, destino, "presente").status_code, 200)
         self.assertEqual(self.marcar(self.admin_api, self.a_d1, "presente").status_code, 400)
 
+    def test_sem_turma_marca_todas_as_aulas_do_dia(self):
+        r = self.admin_api.post(self.url(), {"data": SEGUNDA, "situacao": "presente"}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual([a["situacao"] for a in r.json()["aulas"]], ["presente", "presente"])
+        r = self.admin_api.post(self.url(), {"data": TERCA, "situacao": "presente"}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("não tem aula nesta data", str(r.json()))
+
     def test_monitor_ve_so_as_turmas_dele(self):
         Presenca.objects.create(crianca=self.c, turma=self.a_d2, data=SEGUNDA, situacao="presente",
                                 registrado_por=self.admin)
@@ -73,8 +81,8 @@ class PresencaDaCriancaTests(BaseApi):
         self.assertEqual([t["sala"] for t in dados["turmas"]], ["Sala Teste"])
         self.assertEqual([a["turma"] for a in dados["aulas"]], [self.a_d1.pk])
         self.assertEqual(dados["historico"], [])
-        self.assertEqual(self.marcar(self.monitor_api, self.a_d1, "presente").status_code, 200)
-        self.assertEqual(self.marcar(self.monitor_api, self.a_d2, "presente").status_code, 400)
+        # Monitor só consulta: quem marca presença é o administrador.
+        self.assertEqual(self.marcar(self.monitor_api, self.a_d1, "presente").status_code, 403)
         # Criança de fora das turmas do monitor: não encontrada.
         estranha = self.crianca(3)
         self.matricular(estranha, self.a_d2)

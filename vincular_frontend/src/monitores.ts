@@ -22,7 +22,7 @@ export function filtrarAcessos(
   });
 }
 
-/** Salas ativas que ninguém atende: nelas nenhum monitor consegue fazer a chamada. */
+/** Salas ativas que ninguém atende: nenhum monitor vê as crianças delas. */
 export function salasSemMonitor(salas: Sala[]): Sala[] {
   return salas.filter((s) => s.ativa && s.profissional === null);
 }

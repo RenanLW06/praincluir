@@ -16,6 +16,7 @@ from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
 from core import planilhas
+from core.services import lista_chamada
 from core.models import (
     Auditoria, Crianca, DiaTurma, Matricula, Presenca, Realocacao, Sala, Turma, Usuario,
 )
@@ -70,11 +71,16 @@ class BaseApi(TestCase):
             "/api/matriculas/",
             {"crianca": crianca.pk, "turma": turma.pk, "data_inicio": "2026-01-01"}, format="json")
 
-    def chamada(self, api, turma, data):
-        return api.get(f"/api/turmas/{turma.pk}/chamada/?data={data}")
+    @staticmethod
+    def ids_da_chamada(turma, data):
+        """Quem consta na lista de chamada da turma na data (fn_lista_chamada)."""
+        return {item["crianca"]: item for item in lista_chamada(turma.pk, data)}
 
-    def ids_da_chamada(self, resposta):
-        return {item["crianca"]: item for item in resposta.json()["criancas"]}
+    @staticmethod
+    def marcar(api, crianca, turma, data, situacao, justificativa=None):
+        return api.post(f"/api/criancas/{crianca.pk}/presencas/",
+                        {"data": data, "turma": turma.pk, "situacao": situacao,
+                         "justificativa": justificativa}, format="json")
 
 
 class CadastroTests(BaseApi):
@@ -242,43 +248,52 @@ class SalaTurmaTests(BaseApi):
         self.assertIn("desligada", str(resposta.json()))
 
 
-class ChamadaTests(BaseApi):
-    def test_chamada_recusa_data_fora_do_dia_da_turma(self):
-        resposta = self.chamada(self.admin_api, self.a_d1, DOMINGO)
+class PresencaTests(BaseApi):
+    def test_presenca_recusa_data_fora_do_dia_da_turma(self):
+        c = self.crianca(1)
+        self.matricular(c, self.a_d1)
+        resposta = self.marcar(self.admin_api, c, self.a_d1, DOMINGO, "presente")
         self.assertEqual(resposta.status_code, 400)
         self.assertIn("segundas-feiras", str(resposta.json()))
-        self.assertEqual(self.chamada(self.admin_api, self.a_d1, SEGUNDA).status_code, 200)
+        self.assertEqual(self.marcar(self.admin_api, c, self.a_d1, SEGUNDA, "presente").status_code, 200)
 
     def test_justificativa_obrigatoria_so_para_ausencia_justificada(self):
         c = self.crianca(1)
         self.matricular(c, self.a_d1)
-        url = f"/api/turmas/{self.a_d1.pk}/chamada/"
-        sem = {"data": SEGUNDA, "registros": [{"crianca": c.pk, "situacao": "ausente_justificada"}]}
-        self.assertEqual(self.monitor_api.post(url, sem, format="json").status_code, 400)
-        com = {"data": SEGUNDA, "registros": [
-            {"crianca": c.pk, "situacao": "ausente_justificada", "justificativa": "Consulta"}]}
-        self.assertEqual(self.monitor_api.post(url, com, format="json").status_code, 200)
+        self.assertEqual(self.marcar(self.admin_api, c, self.a_d1, SEGUNDA, "ausente_justificada").status_code, 400)
+        resposta = self.marcar(self.admin_api, c, self.a_d1, SEGUNDA, "ausente_justificada", "Consulta")
+        self.assertEqual(resposta.status_code, 200)
         presenca = Presenca.objects.get(crianca=c, turma=self.a_d1, data=SEGUNDA)
         self.assertEqual(presenca.justificativa, "Consulta")
         # corrigir para presente descarta a justificativa
-        presente = {"data": SEGUNDA, "registros": [{"crianca": c.pk, "situacao": "presente"}]}
-        self.assertEqual(self.monitor_api.post(url, presente, format="json").status_code, 200)
+        self.assertEqual(self.marcar(self.admin_api, c, self.a_d1, SEGUNDA, "presente").status_code, 200)
         presenca.refresh_from_db()
         self.assertEqual(presenca.situacao, "presente")
         self.assertIsNone(presenca.justificativa)
 
-    def test_chamada_recusa_crianca_fora_da_lista(self):
+    def test_presenca_recusa_crianca_fora_da_lista(self):
         estranha = self.crianca(9)
-        url = f"/api/turmas/{self.a_d1.pk}/chamada/"
-        corpo = {"data": SEGUNDA, "registros": [{"crianca": estranha.pk, "situacao": "presente"}]}
-        resposta = self.monitor_api.post(url, corpo, format="json")
+        resposta = self.marcar(self.admin_api, estranha, self.a_d1, SEGUNDA, "presente")
         self.assertEqual(resposta.status_code, 400)
-        self.assertIn("não consta", str(resposta.json()))
+        self.assertIn("não tem aula nesta turma", str(resposta.json()))
+        # E o banco também recusa, mesmo sem passar pela API.
+        with self.assertRaises(DatabaseError), transaction.atomic():
+            Presenca.objects.create(crianca=estranha, turma=self.a_d1, data=SEGUNDA,
+                                    situacao="presente", registrado_por=self.admin)
 
-    def test_monitor_nao_acessa_turma_de_outra_sala(self):
-        alheia = self.turma(self.outra_sala, "A", "D2")
-        self.assertEqual(self.chamada(self.monitor_api, alheia, SEGUNDA).status_code, 404)
-        self.assertEqual(self.chamada(self.admin_api, alheia, SEGUNDA).status_code, 200)
+    def test_so_o_administrador_registra_presenca(self):
+        c = self.crianca(1)
+        self.matricular(c, self.a_d1)
+        self.assertEqual(self.marcar(self.monitor_api, c, self.a_d1, SEGUNDA, "presente").status_code, 403)
+        corpo = {"crianca": c.pk, "turma": self.a_d1.pk, "data": SEGUNDA, "situacao": "presente"}
+        self.assertEqual(self.monitor_api.post("/api/presencas/", corpo, format="json").status_code, 403)
+        self.assertFalse(Presenca.objects.exists())
+        # O monitor continua vendo as presenças das crianças da sala dele.
+        self.assertEqual(self.marcar(self.admin_api, c, self.a_d1, SEGUNDA, "presente").status_code, 200)
+        self.assertEqual(self.monitor_api.get("/api/presencas/").json()["count"], 1)
+
+    def test_turma_chamada_nao_existe_mais(self):
+        self.assertEqual(self.admin_api.get(f"/api/turmas/{self.a_d1.pk}/chamada/?data={SEGUNDA}").status_code, 404)
 
 
 class RealocacaoTests(BaseApi):
@@ -299,9 +314,9 @@ class RealocacaoTests(BaseApi):
                  "turma_destino": destino.pk, "data": SEGUNDA}
         self.admin_api.post("/api/realocacoes/", corpo, format="json")
 
-        origem_no_dia = self.ids_da_chamada(self.chamada(self.admin_api, self.a_d1, SEGUNDA))
-        destino_no_dia = self.ids_da_chamada(self.chamada(self.admin_api, destino, SEGUNDA))
-        origem_depois = self.ids_da_chamada(self.chamada(self.admin_api, self.a_d1, SEGUNDA_SEGUINTE))
+        origem_no_dia = self.ids_da_chamada(self.a_d1, SEGUNDA)
+        destino_no_dia = self.ids_da_chamada(destino, SEGUNDA)
+        origem_depois = self.ids_da_chamada(self.a_d1, SEGUNDA_SEGUINTE)
         self.assertNotIn(c.pk, origem_no_dia)
         self.assertTrue(destino_no_dia[c.pk]["realocada"])
         self.assertIn(c.pk, origem_depois)
@@ -326,7 +341,7 @@ class RealocacaoTests(BaseApi):
         corpo = {"crianca": visitante.pk, "turma_origem": self.a_d1.pk,
                  "turma_destino": destino.pk, "data": SEGUNDA}
         self.assertEqual(self.admin_api.post("/api/realocacoes/", corpo, format="json").status_code, 201)
-        lista = self.ids_da_chamada(self.chamada(self.admin_api, destino, SEGUNDA))
+        lista = self.ids_da_chamada(destino, SEGUNDA)
         self.assertEqual(len(lista), 7)
         self.assertEqual(Realocacao.objects.count(), 1)
 
@@ -358,11 +373,8 @@ class AuditoriaTests(BaseApi):
     def test_alteracao_de_presenca_fica_no_historico(self):
         c = self.crianca(1)
         self.matricular(c, self.a_d1)
-        url = f"/api/turmas/{self.a_d1.pk}/chamada/"
-        self.monitor_api.post(url, {"data": SEGUNDA, "registros": [
-            {"crianca": c.pk, "situacao": "presente"}]}, format="json")
-        self.admin_api.post(url, {"data": SEGUNDA, "registros": [
-            {"crianca": c.pk, "situacao": "ausente"}]}, format="json")
+        self.marcar(self.admin_api, c, self.a_d1, SEGUNDA, "presente")
+        self.marcar(self.admin_api, c, self.a_d1, SEGUNDA, "ausente")
         acoes = list(Auditoria.objects.filter(tabela="presenca").order_by("id").values_list("acao", flat=True))
         self.assertEqual(acoes, ["INSERT", "UPDATE"])
 

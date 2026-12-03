@@ -124,7 +124,7 @@ export default function FormCrianca({ crianca, aoFechar, aoSalvar }: Props) {
     if (
       editando && crianca.ativo && !form.ativo &&
       !window.confirm(
-        `Desligar ${crianca.nome}? Ela deixa de aparecer nas listas de chamada. ` +
+        `Desligar ${crianca.nome}? Ela deixa de aparecer na presença. ` +
           "O histórico é mantido e ela pode ser reativada depois.",
       )
     ) {
@@ -316,7 +316,7 @@ export default function FormCrianca({ crianca, aoFechar, aoSalvar }: Props) {
                 ))}
               </div>
               <p className="mt-2 text-xs text-stone-500">
-                Criança desligada não aparece nas chamadas. Nada é apagado: o histórico continua guardado.
+                Criança desligada não aparece na presença. Nada é apagado: o histórico continua guardado.
               </p>
             </fieldset>
           )}

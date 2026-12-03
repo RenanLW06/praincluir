@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { RefObject } from "react";
 
 import { api, textoDoErro } from "./api.ts";
 import { dataValida, formatarData, hojeISO, nomeDoDia } from "./calendario.ts";
@@ -33,7 +34,7 @@ function rotuloTurma(t: TurmaDaCrianca): string {
 }
 
 // ---------------------------------------------------------------- busca
-function BuscaCrianca({ aoEscolher, autoFocus }: { aoEscolher: (c: Crianca) => void; autoFocus: boolean }) {
+function BuscaCrianca({ aoEscolher, campoRef }: { aoEscolher: (c: Crianca) => void; campoRef: RefObject<HTMLInputElement | null> }) {
   const [texto, setTexto] = useState("");
   const [resultados, setResultados] = useState<Crianca[] | null>(null);
   const [buscando, setBuscando] = useState(false);
@@ -85,13 +86,15 @@ function BuscaCrianca({ aoEscolher, autoFocus }: { aoEscolher: (c: Crianca) => v
         </svg>
         <input
           id="busca-crianca"
+          ref={campoRef}
           type="search"
           value={texto}
-          autoFocus={autoFocus}
+          autoFocus
           autoComplete="off"
           onChange={(e) => setTexto(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && resultados && resultados.length > 0) escolher(resultados[0]);
+            // Enter só escolhe quando a busca achou uma criança só (evita marcar a criança errada).
+            if (e.key === "Enter" && resultados && resultados.length === 1) escolher(resultados[0]);
             if (e.key === "Escape") setTexto("");
           }}
           placeholder="Digite o nome ou o Código V da criança..."
@@ -109,7 +112,11 @@ function BuscaCrianca({ aoEscolher, autoFocus }: { aoEscolher: (c: Crianca) => v
           {resultados.length === 0 ? (
             <li className="px-3 py-3 text-sm text-stone-500">Nenhuma criança encontrada com “{texto.trim()}”.</li>
           ) : (
-            resultados.map((c) => (
+            <>
+              {resultados.length > 1 && (
+                <li className="px-3 pb-1 pt-1.5 text-xs text-stone-400">{resultados.length} crianças: clique na certa ou continue digitando.</li>
+              )}
+              {resultados.map((c) => (
               <li key={c.id} role="option" aria-selected={false}>
                 <button
                   type="button"
@@ -132,7 +139,8 @@ function BuscaCrianca({ aoEscolher, autoFocus }: { aoEscolher: (c: Crianca) => v
                   {!c.ativo && <span className="rounded-full bg-stone-200 px-2 py-0.5 text-xs text-stone-600">desligada</span>}
                 </button>
               </li>
-            ))
+              ))}
+            </>
           )}
         </ul>
       )}
@@ -234,6 +242,7 @@ export default function PresencaPorCrianca() {
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const pedido = useRef(0);
+  const campoBusca = useRef<HTMLInputElement | null>(null);
 
   function carregar(id: number, dia: string, anoHistorico: number) {
     pedido.current += 1;
@@ -302,15 +311,20 @@ export default function PresencaPorCrianca() {
     carregar(criancaId, data, novo);
   }
 
-  async function marcar(aula: AulaDaCrianca, situacao: Situacao, justificativa?: string) {
-    if (criancaId === null || data === null) return;
+  /** Marca uma aula (ou, sem aula, todas as do dia) e volta o cursor para a busca: na entrada, é só
+   * digitar o próximo nome. */
+  async function marcar(aula: AulaDaCrianca | null, situacao: Situacao, justificativa?: string) {
+    if (criancaId === null || data === null || dados === null) return;
     setSalvando(true);
     setErro(null);
     setAviso(null);
     try {
-      const resposta = await api.marcarPresenca(criancaId, { data, turma: aula.turma, situacao, justificativa: justificativa ?? null }, ano);
+      const resposta = await api.marcarPresenca(
+        criancaId, { data, turma: aula?.turma, situacao, justificativa: justificativa ?? null }, ano);
       setDados(resposta);
-      setAviso(`${ROTULO_SITUACAO[situacao]} em ${aula.sala} (${formatarData(data)}) salvo.`);
+      const onde = aula ? `em ${aula.sala}` : resposta.aulas.map((a) => a.sala).join(" e ");
+      setAviso(`${resposta.crianca.nome}: ${ROTULO_SITUACAO[situacao].toLowerCase()} ${aula ? onde : `em ${onde}`} (${formatarData(data)}).`);
+      campoBusca.current?.focus();
     } catch (e) {
       setErro(textoDoErro(e));
     } finally {
@@ -324,7 +338,7 @@ export default function PresencaPorCrianca() {
 
   return (
     <div className="space-y-4">
-      <BuscaCrianca aoEscolher={escolherCrianca} autoFocus={criancaId === null} />
+      <BuscaCrianca aoEscolher={escolherCrianca} campoRef={campoBusca} />
 
       {erro && <Aviso tipo="erro" aoFechar={() => setErro(null)}>{erro}</Aviso>}
       {aviso && <Aviso tipo="ok" aoFechar={() => setAviso(null)}>{aviso}</Aviso>}
@@ -333,7 +347,8 @@ export default function PresencaPorCrianca() {
         <section className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center">
           <p className="text-lg font-extrabold">Procure uma criança</p>
           <p className="max-w-md text-stone-500">
-            Digite o nome ou o Código V. Aparecem as salas dela, as aulas do dia para marcar a presença e o histórico de faltas.
+            Digite o nome ou o Código V (se só uma criança aparecer, Enter já escolhe). Aparecem as salas dela e as aulas do dia: um clique em
+            “Presente em todas as aulas” e o cursor já volta para a busca, pronto para a próxima criança.
           </p>
         </section>
       )}
@@ -421,7 +436,19 @@ export default function PresencaPorCrianca() {
                     : "A criança não tem aula neste dia. Use ‹ › para ir à aula anterior ou à próxima."}
                 </p>
               ) : (
-                <ul className="space-y-3">
+                <>
+                  {dados.aulas.some((a) => a.situacao !== "presente") && (
+                    <button
+                      type="button"
+                      disabled={salvando}
+                      onClick={() => void marcar(null, "presente")}
+                      className="flex w-full items-center justify-center gap-2 rounded-2xl bg-green-600 px-4 py-4 text-lg font-extrabold text-white shadow-sm transition hover:bg-green-700 disabled:opacity-60"
+                    >
+                      ✓ Presente em todas as aulas {data === hojeISO() ? "de hoje" : "deste dia"}
+                      <span className="text-sm font-semibold text-white/80">({dados.aulas.map((a) => a.horario).join(" e ")})</span>
+                    </button>
+                  )}
+                  <ul className="space-y-3">
                   {dados.aulas.map((aula) => (
                     <CartaoAula
                       key={`${aula.turma}-${data}-${aula.situacao ?? ""}-${aula.justificativa ?? ""}`}
@@ -430,7 +457,8 @@ export default function PresencaPorCrianca() {
                       aoMarcar={(situacao, justificativa) => void marcar(aula, situacao, justificativa)}
                     />
                   ))}
-                </ul>
+                  </ul>
+                </>
               )}
             </section>
 
