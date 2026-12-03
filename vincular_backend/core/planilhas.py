@@ -11,8 +11,11 @@ from openpyxl.styles import Alignment, Font, PatternFill
 XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 COLUNAS_CRIANCA = ["nome", "data_nascimento", "codigo_v", "responsavel", "telefone", "codigo_rm", "distrito"]
-# Código V é opcional: linha sem ele vira cadastro novo com código gerado pelo sistema.
-OBRIGATORIAS = ["nome", "data_nascimento", "responsavel", "telefone"]
+# Só o nome é obrigatório. Sem Código V, o sistema gera um; os demais campos podem faltar.
+OBRIGATORIAS = ["nome"]
+# Tamanho máximo de cada campo no banco (textos maiores são cortados, com aviso).
+TAMANHOS = {"nome": 255, "responsavel": 255, "telefone": 30, "codigo_rm": 50, "distrito": 100}
+TAMANHO_CODIGO_V = 50
 
 ALIASES = {
     "nome": "nome", "nome_da_crianca": "nome", "crianca": "nome",
@@ -104,27 +107,47 @@ def _distrito_da_aba(titulo):
     return f"D{int(achado.group(1))}" if achado else None
 
 
+def _coluna_de_nomes_sem_titulo(titulos, cabecalho, dados):
+    """Quando falta o título NOME, acha a coluna sem título (entre as colunas reconhecidas)
+    preenchida com texto, como na aba que ficou com a célula do cabeçalho vazia."""
+    if not cabecalho:
+        return None
+    limite = max(cabecalho)
+    for indice in range(limite):
+        if indice in cabecalho or titulos[indice] not in (None, ""):
+            continue
+        valores = [linha[indice] for linha in dados if indice < len(linha) and linha[indice] not in (None, "")]
+        textos = [v for v in valores if isinstance(v, str) and any(c.isalpha() for c in v)]
+        if valores and len(textos) >= 0.8 * len(valores):
+            return indice
+    return None
+
+
 def _ler_aba(linhas, rotulo, distrito=None):
     """Lê uma aba. Retorna None se ela estiver vazia; erro se faltar coluna obrigatória.
     `rotulo(numero)` identifica a linha nas mensagens (só o número, ou "aba · número").
     `distrito` preenche o distrito quando a aba não tem essa coluna."""
-    cabecalho = None
+    linhas = [tuple(valores) for valores in linhas]
+    inicio = next((i for i, v in enumerate(linhas) if any(x not in (None, "") for x in v)), None)
+    if inicio is None:
+        return None
+    titulos = linhas[inicio]
+    cabecalho = {}
+    for indice, titulo in enumerate(titulos):
+        # Títulos que não são campos (Nº, Turma, Idade, meses...) são ignorados.
+        canonico = ALIASES.get(_normalizar(titulo)) if titulo is not None else None
+        if canonico and canonico not in cabecalho.values():
+            cabecalho[indice] = canonico
+    if "nome" not in cabecalho.values():
+        indice = _coluna_de_nomes_sem_titulo(titulos, cabecalho, linhas[inicio + 1:])
+        if indice is not None:
+            cabecalho[indice] = "nome"
+    faltando = [c for c in OBRIGATORIAS if c not in cabecalho.values()]
+    if faltando:
+        raise ErroPlanilha(rotulo(None) + "Colunas obrigatórias ausentes: " + ", ".join(faltando) + ".")
+
     resultado = []
-    for numero, valores in enumerate(linhas, start=1):
-        valores = tuple(valores)
-        if cabecalho is None:
-            if not any(v not in (None, "") for v in valores):
-                continue
-            cabecalho = {}
-            for indice, titulo in enumerate(valores):
-                # Títulos que não são campos (Nº, Turma, Idade, meses...) são ignorados.
-                canonico = ALIASES.get(_normalizar(titulo)) if titulo is not None else None
-                if canonico and canonico not in cabecalho.values():
-                    cabecalho[indice] = canonico
-            faltando = [c for c in OBRIGATORIAS if c not in cabecalho.values()]
-            if faltando:
-                raise ErroPlanilha(rotulo(None) + "Colunas obrigatórias ausentes: " + ", ".join(faltando) + ".")
-            continue
+    for numero, valores in enumerate(linhas[inicio + 1:], start=inicio + 2):
         registro = {coluna: valores[indice] if indice < len(valores) else None
                     for indice, coluna in cabecalho.items()}
         if all(v in (None, "") for v in registro.values()):
@@ -132,7 +155,7 @@ def _ler_aba(linhas, rotulo, distrito=None):
         if distrito and "distrito" not in cabecalho.values():
             registro["distrito"] = distrito
         resultado.append((rotulo(numero), registro))
-    return None if cabecalho is None else resultado
+    return resultado
 
 
 def ler_linhas(arquivo):
@@ -168,35 +191,49 @@ def ler_linhas(arquivo):
 
 
 def validar_linhas(linhas, hoje=None):
-    """Valida e normaliza. Retorna (registros, erros)."""
+    """Normaliza as linhas sem bloquear a importação. Retorna (registros, ignoradas).
+
+    Só deixa uma linha de fora quando não dá para cadastrá-la (sem nome ou Código V
+    repetido). Problemas menores viram avisos e o campo fica em branco ou é cortado."""
     hoje = hoje or dt.date.today()
-    registros, erros, vistos = [], [], {}
+    registros, ignoradas, vistos = [], [], {}
     for numero, bruto in linhas:
-        problemas = []
-        item = {"linha": numero}
+        item = {"linha": numero, "avisos": []}
         for campo in ("nome", "codigo_v", "responsavel", "telefone", "codigo_rm", "distrito"):
             item[campo] = _texto(bruto.get(campo))
-        try:
-            item["data_nascimento"] = _data(bruto.get("data_nascimento"))
-        except ValueError as exc:
-            item["data_nascimento"] = None
-            problemas.append(str(exc))
-        for campo in OBRIGATORIAS:
-            if item.get(campo) is None and not (campo == "data_nascimento" and problemas):
-                problemas.append(f"campo obrigatório vazio: {campo}")
-        if item["data_nascimento"] and item["data_nascimento"] > hoje:
-            problemas.append("data de nascimento no futuro")
+        if item["nome"]:
+            item["nome"] = " ".join(item["nome"].split())
+        if item["responsavel"]:
+            item["responsavel"] = " ".join(item["responsavel"].split())
+
+        if not item["nome"]:
+            ignoradas.append({"linha": numero, "motivo": "linha sem nome da criança"})
+            continue
         codigo = item["codigo_v"]
+        if codigo and len(codigo) > TAMANHO_CODIGO_V:
+            ignoradas.append({"linha": numero, "motivo": f"Código V com mais de {TAMANHO_CODIGO_V} caracteres"})
+            continue
         if codigo:
             if codigo in vistos:
-                problemas.append(f"Código V repetido (já aparece na linha {vistos[codigo]})")
-            else:
-                vistos[codigo] = numero
-        if problemas:
-            erros.append({"linha": numero, "erro": "; ".join(problemas)})
-        else:
-            registros.append(item)
-    return registros, erros
+                ignoradas.append({"linha": numero,
+                                  "motivo": f"Código V {codigo} repetido (já aparece na linha {vistos[codigo]})"})
+                continue
+            vistos[codigo] = numero
+
+        try:
+            item["data_nascimento"] = _data(bruto.get("data_nascimento"))
+        except ValueError:
+            item["data_nascimento"] = None
+            item["avisos"].append(f"Data de nascimento não reconhecida ({_texto(bruto.get('data_nascimento'))}): ficou em branco.")
+        if item["data_nascimento"] and item["data_nascimento"] > hoje:
+            item["avisos"].append(f"Data de nascimento no futuro ({item['data_nascimento']:%d/%m/%Y}): ficou em branco.")
+            item["data_nascimento"] = None
+        for campo, limite in TAMANHOS.items():
+            if item[campo] and len(item[campo]) > limite:
+                item[campo] = item[campo][:limite].rstrip()
+                item["avisos"].append(f"{campo} muito longo: foi cortado em {limite} caracteres.")
+        registros.append(item)
+    return registros, ignoradas
 
 
 def gerar_xlsx(titulo, cabecalhos, linhas):

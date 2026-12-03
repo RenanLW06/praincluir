@@ -96,8 +96,8 @@ As cores ficam em `src/index.css` (bloco `@theme`): `marca-*` (vermelho), `fundo
 1. Escolha o `.xlsx` ou `.csv` (há um link para a planilha-modelo) e clique em **Conferir planilha**: nada é gravado.
 2. A tela mostra quantas crianças são novas, atualizadas, iguais e quantas linhas têm erro;
    nas atualizadas aparece cada mudança (valor antigo → novo).
-3. Com erros, a importação fica bloqueada: corrija a planilha e confira de novo.
-4. Sem erros, **Confirmar importação** grava tudo de uma vez.
+3. Só o nome é obrigatório. Dados faltando ficam em branco; linhas sem nome ou com Código V repetido aparecem em **ignoradas** (com o motivo) e ficam de fora, sem bloquear o resto.
+4. **Confirmar importação** grava tudo de uma vez.
 
 Linhas sem Código V viram cadastros novos com código gerado; a prévia avisa quando parece ser uma criança
 que já existe (mesmo nome e nascimento), e ao final a tela lista os códigos gerados.

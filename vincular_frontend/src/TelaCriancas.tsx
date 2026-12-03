@@ -284,11 +284,14 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
                   <span className="min-w-0">
                     <span className="block truncate font-medium text-stone-900">{c.nome}</span>
                     <span className="block text-xs text-stone-500">
-                      Código V {c.codigo_v} · {c.idade} anos ({formatarDataBR(c.data_nascimento)})
+                      Código V {c.codigo_v}
+                      {c.idade !== null && c.data_nascimento
+                        ? ` · ${c.idade} anos (${formatarDataBR(c.data_nascimento)})`
+                        : " · sem data de nascimento"}
                     </span>
                   </span>
                   <span className="hidden min-w-0 text-sm sm:block">
-                    <span className="block truncate text-stone-700">{c.responsavel}</span>
+                    <span className="block truncate text-stone-700">{c.responsavel ?? "—"}</span>
                     {c.telefone && <span className="block text-xs text-stone-500">{c.telefone}</span>}
                   </span>
                   <span className="hidden truncate text-sm text-stone-600 sm:block">{c.distrito ?? "—"}</span>

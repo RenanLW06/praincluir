@@ -13,9 +13,9 @@ const COLUNAS: { nome: string; descricao: string; obrigatoria: boolean }[] = [
   { nome: "NOME", descricao: "Nome completo da criança", obrigatoria: true },
   { nome: "RM", descricao: "Opcional: código RM da escola", obrigatoria: false },
   { nome: "CÓDIGO VINCULAR", descricao: "Opcional: em branco, o sistema gera (V0001, V0002...)", obrigatoria: false },
-  { nome: "DATA NASC.", descricao: "dd/mm/aaaa ou data do Excel", obrigatoria: true },
-  { nome: "RESPONSÁVEL", descricao: "Nome do responsável", obrigatoria: true },
-  { nome: "TELEFONE", descricao: "Um ou mais telefones (ex.: 988888888/ 997777777)", obrigatoria: true },
+  { nome: "DATA NASC.", descricao: "dd/mm/aaaa ou data do Excel; inválida fica em branco", obrigatoria: false },
+  { nome: "RESPONSÁVEL", descricao: "Nome do responsável", obrigatoria: false },
+  { nome: "TELEFONE", descricao: "Um ou mais telefones (ex.: 988888888/ 997777777)", obrigatoria: false },
 ];
 
 const ABAS: { acao: AcaoImportacao; rotulo: string }[] = [
@@ -153,7 +153,8 @@ export default function TelaImportacao() {
   async function confirmar() {
     if (!arquivo || !previa) return;
     const total = previa.novas + previa.atualizadas;
-    if (!window.confirm(`Gravar ${total} criança(s) no cadastro? Esta ação não pode ser desfeita pela importação.`)) {
+    const deFora = previa.ignoradas.length > 0 ? ` ${previa.ignoradas.length} linha(s) ficam de fora.` : "";
+    if (!window.confirm(`Gravar ${total} criança(s) no cadastro?${deFora} Esta ação não pode ser desfeita pela importação.`)) {
       return;
     }
     setOcupado("importando");
@@ -189,7 +190,7 @@ export default function TelaImportacao() {
 
   const linhasAba = previa?.linhas.filter((l) => l.acao === aba) ?? [];
   const inativas = previa?.linhas.filter((l) => l.inativa && l.acao !== "sem_alteracao").length ?? 0;
-  const temErros = (previa?.erros.length ?? 0) > 0;
+  const ignoradas = previa?.ignoradas ?? [];
   const nadaAGravar = previa !== null && previa.novas + previa.atualizadas === 0;
 
   return (
@@ -200,7 +201,7 @@ export default function TelaImportacao() {
         subtitulo="Envie a planilha de crianças (Excel .xlsx ou .csv), confira o que vai mudar e confirme."
       />
 
-      <Passos atual={concluido ? 3 : previa && !temErros && !nadaAGravar ? 2 : previa ? 1 : 0} />
+      <Passos atual={concluido ? 3 : previa && !nadaAGravar ? 2 : previa ? 1 : 0} />
 
       {concluido ? (
         <section className="flex flex-col items-center gap-4 rounded-2xl border border-borda bg-white p-8 text-center shadow-sm">
@@ -213,6 +214,7 @@ export default function TelaImportacao() {
               <strong className="text-laranja-600">{concluido.novas}</strong> criança(s) cadastrada(s) e{" "}
               <strong className="text-amarelo-700">{concluido.atualizadas}</strong> atualizada(s).{" "}
               {concluido.sem_alteracao} linha(s) já estavam iguais.
+              {concluido.ignoradas.length > 0 && ` ${concluido.ignoradas.length} linha(s) ficaram de fora.`}
             </p>
           </div>
           {concluido.linhas.some((l) => l.acao === "nova") && (
@@ -254,7 +256,7 @@ export default function TelaImportacao() {
               TURMA, IDADE e as de presença por mês são ignoradas. Todas as abas são lidas, e o nome da aba
               (D1, D2...) vira o <strong>distrito</strong> da criança.
               Com <strong>Código V</strong> que já existe, a criança é <strong>atualizada</strong>; sem Código V, ela
-              é <strong>cadastrada</strong> e o sistema gera o código. Células vazias não apagam dados.
+              é <strong>cadastrada</strong> e o sistema gera o código. Só o nome é obrigatório: o que faltar fica em branco, e células vazias não apagam dados já cadastrados.
             </p>
             <ul className="mt-3 flex flex-wrap gap-1.5">
               {COLUNAS.map((c) => (
@@ -271,7 +273,7 @@ export default function TelaImportacao() {
               ))}
             </ul>
             <p className="mt-2 text-xs text-stone-500">
-              * obrigatória. Em .csv, o separador pode ser ponto e vírgula (Excel em português) ou vírgula.
+              * única obrigatória. Em .csv, o separador pode ser ponto e vírgula (Excel em português) ou vírgula.
             </p>
             <button
               type="button"
@@ -377,42 +379,42 @@ export default function TelaImportacao() {
               aoClicar={() => setAba("sem_alteracao")}
             />
             <Numero
-              valor={previa.erros.length}
-              rotulo="com erro"
+              valor={ignoradas.length}
+              rotulo="ignoradas"
               icone="alerta"
-              cor={temErros ? "bg-marca-600 text-white" : "bg-stone-100 text-stone-400"}
+              cor={ignoradas.length > 0 ? "bg-amarelo-400 text-white" : "bg-stone-100 text-stone-400"}
             />
           </div>
 
-          {(previa.avisos ?? 0) > 0 && (
+          {(previa.semelhantes ?? 0) > 0 && (
             <p className="flex gap-2 rounded-xl bg-amarelo-50 px-4 py-3 text-sm text-amarelo-700 ring-1 ring-amarelo-200">
               <Icone nome="alerta" className="mt-0.5 h-4 w-4" />
               <span>
-                <strong>{previa.avisos} linha(s) sem Código V parecem ser de crianças que já existem</strong> (mesmo
-                nome e nascimento). Veja na lista de novas. Se forem as mesmas, preencha o Código V na planilha para
+                <strong>{previa.semelhantes} linha(s) sem Código V parecem ser de crianças que já existem</strong> (mesmo
+                nome e nascimento, ou mesmo nome quando falta a data). Veja na lista de novas. Se forem as mesmas, preencha o Código V na planilha para
                 atualizar em vez de cadastrar de novo.
               </span>
             </p>
           )}
 
-          {temErros && (
-            <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-red-200">
-              <p className="border-b border-red-100 bg-red-50 px-4 py-3 text-sm text-red-800">
-                <strong>Nada será gravado enquanto houver erros.</strong> Corrija as linhas abaixo na planilha,
-                salve e confira de novo.
+          {ignoradas.length > 0 && (
+            <section className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-amarelo-200">
+              <p className="border-b border-amarelo-200 bg-amarelo-50 px-4 py-3 text-sm text-amarelo-700">
+                <strong>{ignoradas.length} linha(s) vão ficar de fora</strong> porque não dá para cadastrá-las. O
+                resto da planilha é importado normalmente.
               </p>
               <table className="min-w-full text-left text-sm">
                 <thead className="bg-stone-50 text-xs uppercase text-stone-500">
                   <tr>
                     <th className="px-4 py-2">Linha</th>
-                    <th className="px-4 py-2">Problema</th>
+                    <th className="px-4 py-2">Motivo</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
-                  {previa.erros.map((e) => (
+                  {ignoradas.map((e) => (
                     <tr key={e.linha}>
                       <td className="whitespace-nowrap px-4 py-2 font-mono">{e.linha}</td>
-                      <td className="px-4 py-2 text-red-700">{e.erro}</td>
+                      <td className="px-4 py-2 text-stone-700">{e.motivo}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -496,14 +498,12 @@ export default function TelaImportacao() {
             <button
               type="button"
               onClick={() => void confirmar()}
-              disabled={temErros || nadaAGravar || ocupado !== null}
+              disabled={nadaAGravar || ocupado !== null}
               className="rounded-xl bg-marca-600 px-5 py-2.5 font-bold text-white hover:bg-marca-700 disabled:opacity-40"
             >
               {ocupado === "importando"
                 ? "Gravando..."
-                : temErros
-                  ? "Corrija os erros para importar"
-                  : nadaAGravar
+                : nadaAGravar
                     ? "Nada para gravar"
                     : `Confirmar importação (${previa.novas + previa.atualizadas})`}
             </button>

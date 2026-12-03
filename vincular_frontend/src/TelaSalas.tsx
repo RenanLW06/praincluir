@@ -353,7 +353,9 @@ function PainelTurma({ turma, dia, aoFechar, aoMudar }: {
                   <Iniciais nome={c.nome} foto={c.foto} tamanho="h-8 w-8" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{c.nome}</span>
-                    <span className="text-xs text-stone-500">Código V {c.codigo_v} · {c.idade} anos</span>
+                    <span className="text-xs text-stone-500">Código V {c.codigo_v}
+                      {c.idade !== null && ` · ${c.idade} anos`}
+                    </span>
                   </span>
                   <button
                     type="button"

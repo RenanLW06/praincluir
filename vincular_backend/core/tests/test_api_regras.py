@@ -432,13 +432,56 @@ class ImportacaoTests(BaseApi):
         self.assertTrue(gravada.json()["aplicado"])
         self.assertEqual(Crianca.objects.count(), 2)
 
-    def test_com_erro_nada_e_gravado(self):
+    def test_planilha_incompleta_e_importada_assim_mesmo(self):
         linhas = [["Ana", "10/03/2015", "T700", "Resp", "8833333333"],
-                  ["Erro", "abc", "T701", "Resp", "8833333334"]]
-        resposta = self.enviar(linhas, confirmar=True)
-        self.assertFalse(resposta.json()["aplicado"])
-        self.assertEqual([e["linha"] for e in resposta.json()["erros"]], [3])
-        self.assertEqual(Crianca.objects.count(), 0)
+                  ["So Nome", None, None, None, None],
+                  ["Data Ruim", "abc", "T701", None, "88"],
+                  [None, "10/03/2015", "T702", "Resp", "8833333333"],     # sem nome: fica de fora
+                  ["Repetida", "10/03/2015", "T700", "Resp", "8833333333"]]  # Código V repetido
+        corpo = self.enviar(linhas, confirmar=True).json()
+        self.assertTrue(corpo["aplicado"])
+        self.assertEqual(corpo["novas"], 3)
+        self.assertEqual([i["linha"] for i in corpo["ignoradas"]], [5, 6])
+        so_nome = Crianca.objects.get(nome="So Nome")
+        self.assertRegex(so_nome.codigo_v, r"^V\d{4}$")
+        self.assertIsNone(so_nome.data_nascimento)
+        self.assertIsNone(so_nome.telefone)
+        data_ruim = Crianca.objects.get(codigo_v="T701")
+        self.assertIsNone(data_ruim.data_nascimento)
+        aviso = {l["linha"]: l.get("aviso") for l in corpo["linhas"]}
+        self.assertIn("não reconhecida", aviso[4])
+        detalhe = self.admin_api.get(f"/api/criancas/{so_nome.pk}/").json()
+        self.assertIsNone(detalhe["idade"])
+
+    def test_edicao_pela_tela_aceita_campos_em_branco(self):
+        crianca = self.crianca(1)
+        resposta = self.admin_api.patch(
+            f"/api/criancas/{crianca.pk}/",
+            {"data_nascimento": "", "responsavel": " ", "telefone": ""}, format="multipart")
+        self.assertEqual(resposta.status_code, 200, resposta.content)
+        crianca.refresh_from_db()
+        self.assertEqual((crianca.data_nascimento, crianca.responsavel, crianca.telefone), (None, None, None))
+        self.assertEqual(self.admin_api.patch(
+            f"/api/criancas/{crianca.pk}/", {"nome": "  "}, format="multipart").status_code, 400)
+
+    def test_linha_sem_codigo_e_sem_data_avisa_pelo_nome(self):
+        existente = self.crianca(1)
+        corpo = self.enviar([["crianca 1", None, None, None, None],
+                             ["Outra Pessoa", None, None, None, None],
+                             ["OUTRA  pessoa", None, None, None, None]]).json()
+        aviso = {l["linha"]: l.get("aviso") for l in corpo["linhas"]}
+        self.assertIn(existente.codigo_v, aviso[2])
+        self.assertIsNone(aviso[3])
+        self.assertIn("linha 3", aviso[4])
+        self.assertEqual(corpo["semelhantes"], 2)
+
+    def test_celula_vazia_nao_apaga_dado_cadastrado(self):
+        existente = self.crianca(1)
+        telefone = existente.telefone
+        self.enviar([["Crianca 1", None, existente.codigo_v, None, None]], confirmar=True)
+        existente.refresh_from_db()
+        self.assertEqual(existente.telefone, telefone)
+        self.assertIsNotNone(existente.data_nascimento)
 
     def test_codigo_v_existente_e_atualizado(self):
         existente = self.crianca(1)
@@ -468,12 +511,12 @@ class ImportacaoTests(BaseApi):
         linhas = [["Nova Sem Codigo", "05/05/2017", None, "Resp", "8833333335"],
                   ["crianca  1", "01/01/2016", None, "Resp", "8833333336"]]
         previa = self.enviar(linhas).json()
-        self.assertEqual(previa["erros"], [])
+        self.assertEqual(previa["ignoradas"], [])
         self.assertEqual(previa["novas"], 2)
         aviso = {l["linha"]: l.get("aviso") for l in previa["linhas"]}
         self.assertIsNone(aviso[2])
         self.assertIn(existente.codigo_v, aviso[3])  # possível duplicada
-        self.assertEqual(previa["avisos"], 1)
+        self.assertEqual(previa["semelhantes"], 1)
         gravada = self.enviar(linhas, confirmar=True).json()
         self.assertTrue(gravada["aplicado"])
         codigos = sorted(l["codigo_v"] for l in gravada["linhas"])

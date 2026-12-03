@@ -63,7 +63,9 @@ Situações de presença: `presente`, `ausente`, `ausente_justificada` (justific
 ## Importação
 
 Formatos: `.xlsx` ou `.csv` (separador `;` ou `,`; UTF-8 ou o padrão do Excel em português).
-Colunas no formato da lista oficial: `NOME`, `RM` (opcional), `CÓDIGO VINCULAR` (opcional), `DATA NASC.`, `RESPONSÁVEL`, `TELEFONE` (também aceitos: `nome`, `data_nascimento`, `codigo_v`, `responsavel`, `telefone`, `codigo_rm`, `distrito`). Outras colunas (Nº, TURMA, IDADE, presença por mês) são ignoradas. No `.xlsx`, todas as abas são lidas e as abas chamadas `D1`, `D2`... preenchem o distrito (quando não há coluna `distrito`); com mais de uma aba, os erros indicam a linha como `D2 · 19`.
+Só o **nome** é obrigatório. Colunas no formato da lista oficial: `NOME`, `RM`, `CÓDIGO VINCULAR`, `DATA NASC.`, `RESPONSÁVEL`, `TELEFONE` (também aceitos: `nome`, `data_nascimento`, `codigo_v`, `responsavel`, `telefone`, `codigo_rm`, `distrito`). Outras colunas (Nº, TURMA, IDADE, presença por mês) são ignoradas. No `.xlsx`, todas as abas são lidas e as abas chamadas `D1`, `D2`... preenchem o distrito (quando não há coluna `distrito`); com mais de uma aba, as linhas aparecem como `D2 · 19`. Se o título `NOME` faltar, a coluna sem título preenchida com texto é usada como nome.
+
+A importação não bloqueia por dados incompletos: o que faltar fica em branco, data inválida ou no futuro fica em branco (com aviso) e texto longo demais é cortado (com aviso). Só ficam de fora (`ignoradas`, com o motivo) as linhas sem nome e as com Código V repetido na planilha; o resto é gravado. Linhas sem Código V com o mesmo nome e nascimento de alguém (ou o mesmo nome, quando falta a data) recebem um aviso de possível repetida.
 O cabeçalho aceita acentos e variações ("Código V", "Nome do responsável"...). A chave é o **Código V**:
 existente é atualizado, novo é criado. **Sem Código V**, a criança é cadastrada e o sistema gera o código;
 a prévia avisa (`aviso` na linha) se já houver alguém com o mesmo nome e nascimento. Células vazias não apagam dados já cadastrados.

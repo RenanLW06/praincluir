@@ -159,10 +159,24 @@ class CriancaSerializer(serializers.ModelSerializer):
     def get_idade(self, obj):
         hoje = timezone.localdate()
         nasc = obj.data_nascimento
+        if nasc is None:
+            return None
         return hoje.year - nasc.year - ((hoje.month, hoje.day) < (nasc.month, nasc.day))
 
+    def validate_nome(self, valor):
+        valor = " ".join(valor.split())
+        if not valor:
+            raise serializers.ValidationError("Informe o nome.")
+        return valor
+
+    def validate_responsavel(self, valor):
+        return " ".join((valor or "").split()) or None
+
+    def validate_telefone(self, valor):
+        return (valor or "").strip() or None
+
     def validate_data_nascimento(self, valor):
-        if valor > timezone.localdate():
+        if valor is not None and valor > timezone.localdate():
             raise serializers.ValidationError("A data de nascimento não pode estar no futuro.")
         return valor
 

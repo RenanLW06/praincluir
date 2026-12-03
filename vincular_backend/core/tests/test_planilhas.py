@@ -46,13 +46,42 @@ class PlanilhaTests(unittest.TestCase):
             [None, dt.date(2017, 1, 1), "V3", "Rui", "8897", None],      # nome vazio
             ["Futuro", dt.date(2030, 1, 1), "V4", "Rui", "8897", None],  # nascimento no futuro
         ])
-        registros, erros = planilhas.validar_linhas(planilhas.ler_linhas(arq), hoje=dt.date(2026, 11, 16))
-        self.assertEqual(len(registros), 1)
-        self.assertEqual([e["linha"] for e in erros], [3, 4, 5, 6])
+        registros, ignoradas = planilhas.validar_linhas(planilhas.ler_linhas(arq), hoje=dt.date(2026, 11, 16))
+        # Só fica de fora o que não dá para cadastrar: Código V repetido e linha sem nome.
+        self.assertEqual([i["linha"] for i in ignoradas], [4, 5])
+        self.assertIn("repetido", ignoradas[0]["motivo"])
+        self.assertIn("sem nome", ignoradas[1]["motivo"])
+        por_nome = {r["nome"]: r for r in registros}
+        self.assertEqual(sorted(por_nome), ["Futuro", "Maria", "Pedro"])
+        self.assertEqual(por_nome["Maria"]["avisos"], [])
+        self.assertIsNone(por_nome["Pedro"]["data_nascimento"])
+        self.assertIn("não reconhecida", por_nome["Pedro"]["avisos"][0])
+        self.assertIsNone(por_nome["Futuro"]["data_nascimento"])
+        self.assertIn("futuro", por_nome["Futuro"]["avisos"][0])
+
+    def test_so_o_nome_e_obrigatorio(self):
+        registros, ignoradas = planilhas.validar_linhas(planilhas.ler_linhas(xlsx([["Nome"], ["  Maria   Souza "]])))
+        self.assertEqual(ignoradas, [])
+        self.assertEqual(registros[0]["nome"], "Maria Souza")
+        for campo in ("data_nascimento", "responsavel", "telefone", "codigo_v"):
+            self.assertIsNone(registros[0][campo])
+
+    def test_texto_longo_e_cortado_com_aviso(self):
+        arq = xlsx([["Nome", "Telefone"], ["Maria", "9" * 40]])
+        registros, _ = planilhas.validar_linhas(planilhas.ler_linhas(arq))
+        self.assertEqual(len(registros[0]["telefone"]), 30)
+        self.assertIn("telefone", registros[0]["avisos"][0])
+
+    def test_coluna_de_nomes_sem_titulo_e_reconhecida(self):
+        arq = xlsx([["N", "TURMA", None, "RM", "CÓDIGO VINCULAR", "DATA NASC."],
+                    [1, "A", "MARIA", 2024000001, "V1", "01/01/2018"],
+                    [2, "B", "JOÃO", None, "V2", None]])
+        registros, _ = planilhas.validar_linhas(planilhas.ler_linhas(arq))
+        self.assertEqual([r["nome"] for r in registros], ["MARIA", "JOÃO"])
 
     def test_coluna_obrigatoria_ausente(self):
-        arq = xlsx([["Nome", "Telefone"], ["Maria", "88"]])
-        with self.assertRaises(planilhas.ErroPlanilha):
+        arq = xlsx([["Responsável", "Telefone"], ["Maria", "88"]])
+        with self.assertRaisesRegex(planilhas.ErroPlanilha, "nome"):
             planilhas.ler_linhas(arq)
 
     def test_arquivo_invalido(self):
@@ -87,15 +116,16 @@ class PlanilhaTests(unittest.TestCase):
         saida = io.BytesIO()
         wb.save(saida)
         saida.seek(0)
-        registros, erros = planilhas.validar_linhas(planilhas.ler_linhas(saida), hoje=dt.date(2026, 12, 3))
-        self.assertEqual([r["linha"] for r in registros], ["D1 · 2", "D2 · 2"])
-        maria, joao = registros
+        registros, ignoradas = planilhas.validar_linhas(planilhas.ler_linhas(saida), hoje=dt.date(2026, 12, 3))
+        self.assertEqual([r["linha"] for r in registros], ["D1 · 2", "D2 · 2", "D2 · 3"])
+        maria, joao, sem_responsavel = registros
         self.assertEqual((maria["nome"], maria["codigo_rm"], maria["codigo_v"], maria["telefone"]),
                          ("MARIA SILVA", "2024006104", "V4076", "996172051"))
         self.assertEqual(maria["data_nascimento"], dt.date(2022, 11, 10))
         self.assertEqual(joao["telefone"], "987339502/ 987384965")
         self.assertEqual((maria["distrito"], joao["distrito"]), ("D1", "D2"))
-        self.assertEqual(erros, [{"linha": "D2 · 3", "erro": "campo obrigatório vazio: responsavel"}])
+        self.assertEqual(ignoradas, [])
+        self.assertIsNone(sem_responsavel["responsavel"])
 
     def test_distrito_da_aba_so_quando_nao_ha_coluna_distrito(self):
         wb = Workbook()
@@ -168,13 +198,15 @@ class CsvTests(unittest.TestCase):
             "Ana;10/03/2015;V1;Resp;8899\n"
             "Bia;abc;V2;Resp;8898\n"
         )
-        registros, erros = planilhas.validar_linhas(planilhas.ler_linhas(csv_em_memoria(texto)))
-        self.assertEqual(len(registros), 1)
-        self.assertEqual([e["linha"] for e in erros], [3])
+        registros, ignoradas = planilhas.validar_linhas(planilhas.ler_linhas(csv_em_memoria(texto)))
+        self.assertEqual(ignoradas, [])
+        self.assertEqual(registros[1]["linha"], 3)
+        self.assertIsNone(registros[1]["data_nascimento"])
+        self.assertTrue(registros[1]["avisos"])
 
     def test_csv_sem_coluna_obrigatoria(self):
         with self.assertRaises(planilhas.ErroPlanilha):
-            planilhas.ler_linhas(csv_em_memoria("nome;telefone\nAna;88\n"))
+            planilhas.ler_linhas(csv_em_memoria("responsavel;telefone\nAna;88\n"))
 
     def test_csv_vazio(self):
         with self.assertRaises(planilhas.ErroPlanilha):
