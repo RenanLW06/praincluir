@@ -9,6 +9,7 @@ from django.utils import timezone
 from rest_framework import serializers, status, viewsets
 from rest_framework.authtoken.models import Token
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -21,12 +22,14 @@ from .models import (
 )
 from .permissions import AdminEscreveDemaisLeem, EhAdministrador, eh_administrador
 from .serializers import (
-    AuditoriaSerializer, ChamadaEntradaSerializer, CriancaMonitorSerializer,
+    AuditoriaSerializer, CriancaMonitorSerializer,
     CriancaSerializer, DiaTurmaSerializer, LoginSerializer, MatriculaSerializer,
-    OcorrenciaSerializer, PresencaSerializer, RealocacaoSerializer,
+    OcorrenciaSerializer, PresencaDaCriancaEntradaSerializer, PresencaSerializer, RealocacaoSerializer,
     SalaSerializer, TurmaSerializer, UsuarioSerializer, nomes_para_auditoria,
 )
-from .services import criancas_visiveis, lista_chamada, turmas_do_usuario, validar_data_da_turma
+from .services import (
+    criancas_visiveis, esta_na_chamada, turmas_do_usuario, validar_data_da_turma,
+)
 
 TAMANHO_MAXIMO_PLANILHA = 5 * 1024 * 1024  # 5 MB
 TAMANHO_MAXIMO_PLANILHA_DIA = 15 * 1024 * 1024  # as planilhas dos dias têm muitas colunas de presença
@@ -49,6 +52,9 @@ class ContextoAuditoriaMixin:
 
 class BaseViewSet(ContextoAuditoriaMixin, viewsets.ModelViewSet):
     pass
+
+
+NOMES_DIAS_CURTOS = {1: "Segunda", 2: "Terça", 3: "Quarta", 4: "Quinta", 5: "Sexta", 6: "Sábado", 7: "Domingo"}
 
 
 def _data_da_query(request, nome="data", padrao=None):
@@ -120,11 +126,74 @@ class CriancaViewSet(BaseViewSet):
             return CriancaSerializer
         return CriancaMonitorSerializer
 
+    def list(self, request, *args, **kwargs):
+        resposta = super().list(request, *args, **kwargs)
+        if request.query_params.get("com_salas") in ("1", "true"):
+            # Ajuda a distinguir crianças de mesmo nome: as salas de cada uma ("Quarta · D1 · Judô").
+            lista = resposta.data["results"] if isinstance(resposta.data, dict) else resposta.data
+            salas = {item["id"]: [] for item in lista}
+            matriculas = (
+                Matricula.objects.filter(crianca_id__in=salas, data_fim__isnull=True,
+                                         turma__in=turmas_do_usuario(request.user))
+                .select_related("turma__sala", "turma__letra")
+                .order_by("turma__letra__dia_semana", "turma__horario")
+            )
+            for m in matriculas:
+                dia = NOMES_DIAS_CURTOS.get(m.turma.letra.dia_semana, m.turma.letra_id)
+                salas[m.crianca_id].append(f"{dia} · {m.turma.horario} · {m.turma.sala.nome}")
+            for item in lista:
+                item["salas"] = salas[item["id"]]
+        return resposta
+
     @action(detail=True, methods=["get"], permission_classes=[EhAdministrador])
     def historico(self, request, pk=None):
         crianca = self.get_object()
         consulta = Auditoria.objects.filter(_filtro_auditoria_da_crianca(crianca.pk))
         return _pagina_de_auditoria(self, consulta)
+
+    @action(detail=True, methods=["get", "post"], permission_classes=[IsAuthenticated])
+    def presencas(self, request, pk=None):
+        """Presença pela criança (é assim que o administrador faz a chamada, na entrada).
+
+        GET `?data=` (padrão: hoje) e `?ano=` (padrão: o ano da data): salas da criança, as aulas
+        dela nessa data (com a situação já marcada) e o histórico do ano, com o resumo.
+        O monitor pode consultar (só as salas dele); marcar é só do administrador.
+        POST {data, turma, situacao, justificativa}: marca uma aula. Sem `turma`, marca todas as
+        aulas da criança nessa data. Devolve o mesmo que o GET.
+        """
+        if request.method == "POST" and not eh_administrador(request.user):
+            raise PermissionDenied("Só o administrador registra presença.")
+        crianca = self.get_object()  # monitor só alcança as crianças das suas turmas
+        turmas = turmas_do_usuario(request.user)
+        if request.method == "POST":
+            entrada = PresencaDaCriancaEntradaSerializer(data=request.data)
+            entrada.is_valid(raise_exception=True)
+            dados = entrada.validated_data
+            data = dados["data"]
+            if dados.get("turma") is None:
+                alvos = [a["turma"] for a in _presencas_da_crianca(crianca, turmas, data, data.year)["aulas"]]
+                if not alvos:
+                    raise serializers.ValidationError({"data": ["A criança não tem aula nesta data."]})
+            else:
+                alvos = [dados["turma"]]
+            for turma_id in alvos:
+                turma = turmas.select_related("letra").filter(pk=turma_id).first()
+                if turma is None:
+                    raise serializers.ValidationError({"turma": ["Turma não encontrada."]})
+                validar_data_da_turma(turma, data)
+                if not esta_na_chamada(turma.pk, data, crianca.pk):
+                    raise serializers.ValidationError(
+                        {"turma": ["A criança não tem aula nesta turma nesta data."]})
+                Presenca.objects.update_or_create(
+                    crianca=crianca, turma=turma, data=data,
+                    defaults={"situacao": dados["situacao"], "justificativa": dados["justificativa"],
+                              "registrado_por": request.user},
+                )
+        else:
+            data = _data_da_query(request, padrao=timezone.localdate())
+        ano = request.query_params.get("ano")
+        ano = int(ano) if ano and ano.isdigit() else data.year
+        return Response(_presencas_da_crianca(crianca, turmas, data, ano))
 
 
 class SalaViewSet(BaseViewSet):
@@ -154,61 +223,6 @@ class TurmaViewSet(BaseViewSet):
             .select_related("sala", "letra")
             .annotate(ocupadas=Count("matriculas", filter=Q(matriculas__data_fim__isnull=True)))
         )
-
-    @action(detail=True, methods=["get", "post"], url_path="chamada", permission_classes=[IsAuthenticated])
-    def chamada(self, request, pk=None):
-        """GET: lista de chamada do dia com situação já registrada.
-        POST: grava a chamada inteira de uma vez ({data, registros: [...]})."""
-        turma = self.get_object()  # monitor só alcança as turmas das suas salas
-        if request.method == "POST":
-            entrada = ChamadaEntradaSerializer(data=request.data)
-            entrada.is_valid(raise_exception=True)
-            data = entrada.validated_data["data"]
-            validar_data_da_turma(turma, data)
-            self._gravar_chamada(request, turma, data, entrada.validated_data["registros"])
-        else:
-            data = _data_da_query(request, padrao=timezone.localdate())
-            validar_data_da_turma(turma, data)
-        return Response(self._montar_chamada(turma, data))
-
-    @staticmethod
-    def _gravar_chamada(request, turma, data, registros):
-        permitidas = {item["crianca"] for item in lista_chamada(turma.pk, data)}
-        vistos, erros = set(), []
-        for registro in registros:
-            cid = registro["crianca"]
-            if cid in vistos:
-                erros.append(f"Criança {cid} repetida na chamada.")
-            elif cid not in permitidas:
-                erros.append(f"Criança {cid} não consta na lista de chamada desta turma nesta data.")
-            vistos.add(cid)
-        if erros:
-            raise serializers.ValidationError({"registros": erros})
-        for registro in registros:
-            Presenca.objects.update_or_create(
-                crianca_id=registro["crianca"], turma=turma, data=data,
-                defaults={
-                    "situacao": registro["situacao"],
-                    "justificativa": registro["justificativa"],
-                    "registrado_por": request.user,
-                },
-            )
-
-    @staticmethod
-    def _montar_chamada(turma, data):
-        presencas = {p.crianca_id: p for p in Presenca.objects.filter(turma=turma, data=data)}
-        criancas = []
-        for item in lista_chamada(turma.pk, data):
-            p = presencas.get(item["crianca"])
-            criancas.append({
-                **item,
-                "situacao": p.situacao if p else None,
-                "justificativa": p.justificativa if p else None,
-            })
-        return {
-            "turma": turma.pk, "sala": turma.sala.nome, "data": data.isoformat(),
-            "capacidade": turma.capacidade, "criancas": criancas,
-        }
 
 
 class MatriculaViewSet(BaseViewSet):
@@ -244,12 +258,13 @@ class PresencaViewSet(BaseViewSet):
                         "data": ["exact", "gte", "lte"]}
 
     def get_queryset(self):
-        return Presenca.objects.filter(turma__in=turmas_do_usuario(self.request.user))
+        return Presenca.objects.filter(turma__in=turmas_do_usuario(self.request.user)).order_by("-data", "id")
 
     def get_permissions(self):
-        if self.action == "destroy":
-            return [EhAdministrador()]
-        return [IsAuthenticated()]
+        # Presença é registrada só pelo administrador (na entrada); o monitor apenas consulta.
+        if self.action in ("list", "retrieve"):
+            return [IsAuthenticated()]
+        return [EhAdministrador()]
 
     def perform_create(self, serializer):
         serializer.save(registrado_por=self.request.user)
@@ -275,6 +290,72 @@ class OcorrenciaViewSet(BaseViewSet):
 
     def perform_create(self, serializer):
         serializer.save(autor=self.request.user)
+
+
+def _turma_resumida(turma):
+    return {
+        "turma": turma.pk, "sala": turma.sala.nome, "letra": turma.letra_id,
+        "dia_semana": turma.letra.dia_semana, "horario": turma.horario, "ano": turma.ano,
+    }
+
+
+def _presencas_da_crianca(crianca, turmas, data, ano):
+    """Monta a visão de presença de uma criança (só com as turmas que o usuário alcança)."""
+    turmas = turmas.select_related("sala", "letra")
+    matriculas = (
+        Matricula.objects.filter(crianca=crianca, data_fim__isnull=True, turma__in=turmas)
+        .select_related("turma__sala", "turma__letra")
+        .order_by("turma__ano", "turma__letra__dia_semana", "turma__horario")
+    )
+
+    # Aulas na data: turmas do dia em que a criança está matriculada ou foi realocada,
+    # conferidas na lista de chamada (quem foi realocado para fora não aparece na de origem).
+    candidatas = turmas.filter(letra__dia_semana=data.isoweekday()).filter(
+        Q(matriculas__crianca=crianca, matriculas__data_inicio__lte=data)
+        & (Q(matriculas__data_fim__isnull=True) | Q(matriculas__data_fim__gte=data))
+        | Q(realocacoes_entrada__crianca=crianca, realocacoes_entrada__data=data)
+    ).distinct().order_by("horario")
+    marcadas = {p.turma_id: p for p in Presenca.objects.filter(crianca=crianca, data=data)}
+    aulas = []
+    for turma in candidatas:
+        if not crianca.ativo or not esta_na_chamada(turma.pk, data, crianca.pk):
+            continue
+        p = marcadas.get(turma.pk)
+        aulas.append({
+            **_turma_resumida(turma),
+            "realocada": not Matricula.objects.filter(
+                crianca=crianca, turma=turma, data_inicio__lte=data).filter(
+                Q(data_fim__isnull=True) | Q(data_fim__gte=data)).exists(),
+            "situacao": p.situacao if p else None,
+            "justificativa": p.justificativa if p else None,
+        })
+
+    historico = (
+        Presenca.objects.filter(crianca=crianca, turma__in=turmas, data__year=ano)
+        .select_related("turma__sala", "turma__letra", "registrado_por")
+        .order_by("-data", "turma__horario")
+    )
+    resumo = {"aulas": 0, "presente": 0, "ausente": 0, "ausente_justificada": 0}
+    registros = []
+    for p in historico:
+        resumo["aulas"] += 1
+        resumo[p.situacao] += 1
+        registros.append({
+            "id": p.pk, "data": p.data.isoformat(), **_turma_resumida(p.turma),
+            "situacao": p.situacao, "justificativa": p.justificativa,
+            "registrado_por": p.registrado_por.nome,
+        })
+    resumo["frequencia"] = round(100 * resumo["presente"] / resumo["aulas"]) if resumo["aulas"] else None
+
+    return {
+        "crianca": {"id": crianca.pk, "nome": crianca.nome, "codigo_v": crianca.codigo_v, "ativo": crianca.ativo},
+        "data": data.isoformat(),
+        "ano": ano,
+        "turmas": [{**_turma_resumida(m.turma), "data_inicio": m.data_inicio.isoformat()} for m in matriculas],
+        "aulas": aulas,
+        "historico": registros,
+        "resumo": resumo,
+    }
 
 
 def _filtro_auditoria_da_crianca(crianca_id):

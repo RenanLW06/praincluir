@@ -34,7 +34,7 @@ Nas demais chamadas, envie o cabeçalho `Authorization: Token <token>`.
 | Perfil | Pode |
 |---|---|
 | **administrador** | tudo: cadastros, matrículas, realocações, planilhas, auditoria; vê telefone |
-| **monitor** | ver as crianças e turmas das suas salas (**sem telefone**), fazer a chamada, registrar ocorrências |
+| **monitor** | ver as crianças e turmas das suas salas (**sem telefone**), registrar ocorrências (a presença é só do administrador) |
 
 O monitor é ligado às turmas pela sala (`sala.profissional`).
 
@@ -48,9 +48,10 @@ O monitor é ligado às turmas pela sala (`sala.profissional`).
 | `/api/salas/`, `/api/dias-turma/`, `/api/turmas/` | estrutura; a turma mostra `ocupadas`. Sala: nome único e monitor ativo. Turma: depois de criada só muda a `capacidade` (nunca abaixo das matrículas ativas); com matrículas/presenças não pode ser excluída |
 | `/api/matriculas/` | matrícula (criança precisa estar ativa); encerre com `PATCH {"data_fim": "..."}`; `?ativa=1` |
 | `/api/realocacoes/` | realocação de um dia (somente administrador) |
-| `/api/turmas/{id}/chamada/?data=AAAA-MM-DD` | **GET** lista de chamada do dia (matriculados − realocados p/ fora + realocados p/ dentro) |
-| `/api/turmas/{id}/chamada/` | **POST** `{"data": "...", "registros": [{"crianca": 1, "situacao": "presente"}]}` grava a chamada inteira |
-| `/api/presencas/` | consulta/edição de presenças individuais |
+| `/api/criancas/{id}/presencas/?data=AAAA-MM-DD&ano=AAAA` | **GET** presença pela criança: salas (matrículas ativas), aulas da data com a situação, histórico do ano e resumo (frequência) |
+| `/api/criancas/{id}/presencas/` | **POST** (só administrador) `{"data": "...", "turma": 1, "situacao": "ausente_justificada", "justificativa": "..."}` marca uma aula da criança; sem `turma`, marca todas as aulas dela na data |
+| `/api/criancas/?search=...&com_salas=1` | lista de crianças com o campo `salas` ("Quarta · D1 · Judô"), para distinguir nomes iguais |
+| `/api/presencas/` | consulta de presenças (monitor: só das salas dele); criar, editar e excluir é só do administrador |
 | `/api/ocorrencias/` | comentários/ocorrências por criança |
 | `/api/auditoria/` | log somente leitura (admin). Filtros: `tabela`, `tabela__in=a,b`, `registro_id`, `usuario_id`, `acao`, `crianca=<id>` (tudo ligado à criança), `de`/`ate` (AAAA-MM-DD, horário local). Cada item traz `usuario_nome`, `crianca_id`, `crianca_nome` e `sala_nome` |
 | `POST /api/importacao/criancas/` | planilha `.xlsx` ou `.csv` no campo `arquivo`. Sem `?confirmar=1` só mostra a prévia |
@@ -116,7 +117,7 @@ não deve ser desligado.
 
 - A letra da turma é o dia da semana: **A = segunda, B = terça, C = quarta, D = quinta, E = sexta**
   (tabela `dia_turma`, preenchida por `python manage.py carregar_dias_turma`).
-- Chamada, presença e realocação só aceitam datas que caem no dia da turma
+- Presença e realocação só aceitam datas que caem no dia da turma
   (na realocação, o dia da turma de **destino**).
 - D1 e D2 são os dois tempos do dia: **D1 = 1º tempo (13:30–15:30)**, **D2 = 2º tempo (15:30–17:30)**.
   Uma turma é sala + dia (letra) + D1/D2 + ano.

@@ -2,11 +2,11 @@ import { useAuth } from "./AuthContext.tsx";
 import Dashboard from "./Dashboard.tsx";
 import Layout from "./Layout.tsx";
 import Login from "./Login.tsx";
-import TelaChamada from "./TelaChamada.tsx";
 import TelaCriancas from "./TelaCriancas.tsx";
 import TelaHistorico from "./TelaHistorico.tsx";
 import TelaImportacao from "./TelaImportacao.tsx";
 import TelaMonitores from "./TelaMonitores.tsx";
+import TelaPresenca from "./TelaPresenca.tsx";
 import TelaSalas from "./TelaSalas.tsx";
 import { usePagina } from "./usePagina.ts";
 import type { Usuario } from "./tipos.ts";
@@ -17,7 +17,7 @@ function Conteudo({ usuario, sair }: { usuario: Usuario; sair: () => Promise<voi
   return (
     <Layout usuario={usuario} pagina={pagina} aoNavegar={ir} aoSair={() => void sair()}>
       {pagina === "visao" && <Dashboard aoNavegar={ir} />}
-      {pagina === "presenca" && <TelaChamada />}
+      {pagina === "presenca" && <TelaPresenca />}
       {pagina === "criancas" && <TelaCriancas perfil={usuario.perfil} />}
       {pagina === "importacao" && <TelaImportacao />}
       {pagina === "salas" && <TelaSalas />}

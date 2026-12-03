@@ -29,7 +29,7 @@ Se o PowerShell reclamar de "execução de scripts desabilitada" ao rodar o `npm
 | Tela | Quem vê | O que mostra |
 |---|---|---|
 | Visão geral | Administrador | Total de crianças, salas ativas, turmas, presenças de hoje, acesso rápido e atividade recente (vem da auditoria) |
-| Presença | Administrador e monitor | Chamada por data e turma |
+| Presença | Administrador | Presença pela criança, na entrada: busca pelo nome, salas, aulas do dia e frequência |
 | Crianças | Administrador (edita) e monitor (só consulta as crianças das suas turmas, sem telefone) | Lista, busca, filtros, cadastro, edição com foto, desligar/reativar e exportação |
 | Salas e turmas | Administrador | Salas (com monitor), grade semanal de turmas por ano, capacidade e matrículas |
 | Importação | Administrador | Cadastro de crianças (`.xlsx`/`.csv`) e salas e turmas (planilhas dos dias): conferir e confirmar |
@@ -121,20 +121,25 @@ com o ano das turmas e a data a partir da qual as matrículas valem.
 O bloco D1 é o 1º tempo e o D2 o 2º: cada sala + dia + D vira uma turma. Não há limite de vagas nessa
 importação, e o que foge das regras (mais de um dia, duas salas no mesmo D) entra como está e aparece nos avisos.
 
-## Como a tela de chamada funciona
+## Como a tela de presença funciona
 
-- Escolha a **data**: a tela mostra só as turmas que têm aula nesse dia (A = segunda ... E = sexta).
-  O monitor vê as turmas das suas salas; o administrador vê todas.
-- Marque **Presente**, **Ausente** ou **Justificada** (com motivo obrigatório) para cada criança.
-- **Salvar chamada** grava de uma vez. Quem ficou sem marcação não é enviado.
-- Crianças realocadas para a turma naquele dia aparecem com a etiqueta **Realocada**.
-- Trocar de data ou de turma com marcações não salvas pede confirmação.
+A presença é feita **só pelo administrador**, criança por criança, **na entrada**. O monitor não tem essa tela:
+ele só vê as crianças das salas dele.
+
+- Digite o **nome** ou o **Código V** na busca. Cada resultado mostra as salas da criança ("Quarta · D1 · Judô"),
+  o que ajuda quando há nomes repetidos. Se só uma criança aparecer, Enter já escolhe.
+- Aparecem as **salas** da criança, as **aulas do dia** e a **frequência** do ano (porcentagem, presenças, faltas,
+  justificadas e o histórico por mês).
+- **Presente em todas as aulas de hoje** marca D1 e D2 de uma vez; o cursor volta para a busca, pronto para a próxima criança.
+- Cada aula também pode ser marcada sozinha: **Presente** e **Faltou** gravam na hora; **Justificada** pede o motivo.
+- A tela abre em hoje, se a criança tem aula; senão, na última aula (ou na próxima, se a matrícula ainda não tinha começado).
+  As setas ‹ › pulam direto para a aula anterior ou a próxima; clicar numa linha do histórico abre aquele dia para corrigir.
 - Se a sessão expirar, a tela volta ao login. A sessão fica no `sessionStorage` (some ao fechar a aba).
 
 ## Conferências
 
 ```powershell
-npm test            # testes das regras das telas (datas, chamada, menu, painel, formulário da criança, erros)
+npm test            # testes das regras das telas (datas, presença, menu, painel, formulário da criança, erros)
 npm run typecheck   # confere os tipos do TypeScript
 npm run build       # gera a versão de produção em dist/
 ```
@@ -151,7 +156,7 @@ e inclua o endereço do front em `DJANGO_CORS_ORIGINS` no backend.
 | `src/Layout.tsx`, `src/Icones.tsx` | Cabeçalho, menu lateral (barra horizontal no celular) e ícones |
 | `src/Dashboard.tsx`, `src/atividade.ts` | Visão geral e a frase de cada item da atividade recente |
 | `src/menu.ts`, `src/usePagina.ts` | Itens do menu por perfil e página atual no endereço |
-| `src/TelaChamada.tsx` | Tela de chamada |
+| `src/TelaPresenca.tsx`, `src/PresencaPorCrianca.tsx` | Tela de presença (busca da criança, aulas do dia, frequência) |
 | `src/TelaCriancas.tsx`, `src/FormCrianca.tsx` | Lista, cadastro e edição de crianças |
 | `src/criancaForm.ts` | Validação do formulário, o que mudou e erros por campo |
 | `src/TelaImportacao.tsx` | Importação de planilha (conferir e confirmar) |
@@ -163,5 +168,5 @@ e inclua o endereço do front em `DJANGO_CORS_ORIGINS` no backend.
 | `src/TelaHistorico.tsx`, `src/historico.ts` | Histórico: filtros, agrupamento por dia e "antes e depois" |
 | `src/tema.ts` | Tema claro/escuro (escolha salva e preferência do sistema) |
 | `src/calendario.ts` | Dias da semana, horários D1/D2 e turmas de cada dia |
-| `src/chamadaEstado.ts` | Marcações em rascunho, validação e envio |
+| `src/presencaCrianca.ts` | Datas de aula da criança e histórico por mês |
 | `src/erros.ts` | Converte erros do backend em frases |

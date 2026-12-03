@@ -1,7 +1,7 @@
 import { mensagemDeErro } from "./erros.ts";
 import type {
-  ChamadaDia, Crianca, DiaTurma, Matricula, Pagina, RegistroAuditoria, RegistroChamada, ResultadoImportacao, ResultadoMatriculas,
-  ResumoOperacao, Sala, Sessao, Turma, UsuarioResumo, Acesso, DadosAcesso,
+  Crianca, DiaTurma, Matricula, Pagina, RegistroAuditoria, ResultadoImportacao, ResultadoMatriculas,
+  PresencasDaCrianca, ResumoOperacao, Sala, Sessao, Situacao, Turma, UsuarioResumo, Acesso, DadosAcesso,
 } from "./tipos.ts";
 
 // Em desenvolvimento, "/api" é repassado ao Django pelo Vite (veja vite.config.ts).
@@ -145,6 +145,7 @@ export interface FiltroCriancas {
   busca?: string;
   ativo?: "" | "true" | "false";
   semTurma?: boolean;
+  comSalas?: boolean; // traz as salas de cada criança (campo `salas`)
   pagina?: number;
 }
 
@@ -179,8 +180,19 @@ export const api = {
     return pagina.results;
   },
 
-  chamada(turmaId: number, data: string): Promise<ChamadaDia> {
-    return requisicao<ChamadaDia>(`/turmas/${turmaId}/chamada/?data=${data}`);
+  presencasDaCrianca(criancaId: number, data: string, ano?: number): Promise<PresencasDaCrianca> {
+    const params = new URLSearchParams({ data });
+    if (ano) params.set("ano", String(ano));
+    return requisicao<PresencasDaCrianca>(`/criancas/${criancaId}/presencas/?${params.toString()}`);
+  },
+
+  marcarPresenca(
+    criancaId: number,
+    marcacao: { data: string; turma?: number; situacao: Situacao; justificativa?: string | null }, // sem turma: todas as aulas do dia
+    ano?: number,
+  ): Promise<PresencasDaCrianca> {
+    const sufixo = ano ? `?ano=${ano}` : "";
+    return requisicao<PresencasDaCrianca>(`/criancas/${criancaId}/presencas/${sufixo}`, { metodo: "POST", corpo: marcacao });
   },
 
   criancas(filtro: FiltroCriancas = {}): Promise<Pagina<Crianca>> {
@@ -188,6 +200,7 @@ export const api = {
     if (filtro.busca?.trim()) params.set("search", filtro.busca.trim());
     if (filtro.ativo) params.set("ativo", filtro.ativo);
     if (filtro.semTurma) params.set("sem_turma", "1");
+    if (filtro.comSalas) params.set("com_salas", "1");
     if (filtro.pagina && filtro.pagina > 1) params.set("page", String(filtro.pagina));
     return requisicao<Pagina<Crianca>>(`/criancas/?${params.toString()}`);
   },
@@ -198,6 +211,7 @@ export const api = {
     if (filtro.busca?.trim()) params.set("search", filtro.busca.trim());
     if (filtro.ativo) params.set("ativo", filtro.ativo);
     if (filtro.semTurma) params.set("sem_turma", "1");
+    if (filtro.comSalas) params.set("com_salas", "1");
     return contar(`/criancas/?${params.toString()}`);
   },
 
@@ -234,13 +248,6 @@ export const api = {
 
   exportarCriancas(somenteAtivas: boolean): Promise<void> {
     return baixar(`/exportacao/criancas/${somenteAtivas ? "?ativo=1" : ""}`, "criancas.xlsx");
-  },
-
-  salvarChamada(turmaId: number, data: string, registros: RegistroChamada[]): Promise<ChamadaDia> {
-    return requisicao<ChamadaDia>(`/turmas/${turmaId}/chamada/`, {
-      metodo: "POST",
-      corpo: { data, registros },
-    });
   },
 
   // ------------------------------------------------ visão geral (painel)

@@ -119,7 +119,7 @@ function FormAcesso({ acesso, salas, euId, aoFechar, aoSalvar }: {
           <legend className="text-sm font-medium text-stone-700">Perfil</legend>
           <div className="mt-1 grid gap-2 sm:grid-cols-2">
             {([
-              { valor: "monitor", titulo: "Monitor", texto: "Faz a chamada das salas dele e consulta as crianças." },
+              { valor: "monitor", titulo: "Monitor", texto: "Vê as crianças das salas dele (a presença é feita pelo administrador)." },
               { valor: "administrador", titulo: "Administrador", texto: "Acesso completo: cadastros, salas, importação." },
             ] as const).map((o) => (
               <button
@@ -291,7 +291,7 @@ function SalasSemMonitor({ salas, monitores, aoDirecionar }: {
       <h2 className="flex items-center gap-2 font-extrabold text-amarelo-700">
         <Icone nome="alerta" /> {salas.length === 1 ? "1 sala sem monitor" : `${salas.length} salas sem monitor`}
       </h2>
-      <p className="mb-3 text-sm text-stone-600">Ninguém consegue fazer a chamada destas salas. Direcione um monitor:</p>
+      <p className="mb-3 text-sm text-stone-600">Nenhum monitor vê as crianças destas salas. Direcione um monitor:</p>
       <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {salas.map((s) => (
           <li key={s.id} className="flex items-center gap-2 rounded-xl border border-borda bg-white p-2 pl-3">
