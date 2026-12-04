@@ -11,8 +11,8 @@ const MAXIMO_ARQUIVOS = 10;
 
 const REGRAS = [
   "Uma planilha por dia da semana. Pode enviar as 5 de uma vez.",
-  "Cada aba é uma sala; o bloco D1 é o 1º tempo (13:30–15:30) e o D2 é o 2º tempo (15:30–17:30).",
-  "Cada sala + dia + D vira uma turma. A criança pode ter uma atividade em D1 e outra em D2 no mesmo dia.",
+  "Cada aba é uma sala; o bloco D1 é o 1º horário (13:30–15h) e o D2 é o 2º (15:30–17h). No sistema, a turma vira A1, A2... (letra do dia + horário).",
+  "Cada sala + dia + horário vira uma turma. A criança pode ter uma atividade no 1º e outra no 2º horário do mesmo dia.",
   "Abas “Sem grupo”, de frequência e sem crianças são ignoradas.",
   "Quem não está no cadastro é cadastrado (sem Código V, o sistema gera).",
   "Sem limite de vagas: entra como está na planilha. O que foge das regras aparece nos avisos.",

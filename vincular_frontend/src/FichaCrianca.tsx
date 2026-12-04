@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { api, textoDoErro } from "./api.ts";
-import { hojeISO } from "./calendario.ts";
+import { codigoTurma, hojeISO } from "./calendario.ts";
 import { formatarDataBR } from "./criancaForm.ts";
 import { imprimirNoTemaClaro } from "./relatorios.ts";
 import { Iniciais } from "./FormCrianca.tsx";
@@ -110,7 +110,7 @@ export default function FichaCrianca({ crianca, administrador, aoFechar, aoEdita
               {presencas.turmas.map((t) => (
                 <li key={t.turma} className="rounded-xl border border-borda bg-stone-50 px-3 py-1.5">
                   <span className="font-semibold text-stone-900">{t.sala}</span>
-                  <span className="text-stone-600"> · {DIAS[t.dia_semana]} · {t.horario}</span>
+                  <span className="text-stone-600"> · {DIAS[t.dia_semana]} · {codigoTurma(t.letra, t.horario)}</span>
                   <span className="block text-xs text-stone-500">desde {formatarDataBR(t.data_inicio)}</span>
                 </li>
               ))}
@@ -150,7 +150,7 @@ export default function FichaCrianca({ crianca, administrador, aoFechar, aoEdita
               {ultimas.map((r) => (
                 <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5">
                   <span className="w-24 tabular-nums text-stone-700">{formatarDataBR(r.data)}</span>
-                  <span className="min-w-0 flex-1 truncate text-stone-600">{r.sala} · {r.horario}</span>
+                  <span className="min-w-0 flex-1 truncate text-stone-600">{r.sala} · {codigoTurma(r.letra, r.horario)}</span>
                   <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${COR_SITUACAO[r.situacao]}`}>{ROTULO_SITUACAO[r.situacao]}</span>
                   {r.justificativa && <span className="w-full text-xs text-stone-500">{r.justificativa}</span>}
                 </li>

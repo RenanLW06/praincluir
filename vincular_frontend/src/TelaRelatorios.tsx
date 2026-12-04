@@ -37,15 +37,15 @@ import { Aviso } from "./ui.tsx";
 
 const HORARIOS: { valor: Horario; rotulo: string }[] = [
   { valor: "", rotulo: "Todos" },
-  { valor: "D1", rotulo: "1º tempo" },
-  { valor: "D2", rotulo: "2º tempo" },
+  { valor: "D1", rotulo: "1º horário" },
+  { valor: "D2", rotulo: "2º horário" },
 ];
 const AGRUPAMENTOS: { valor: Agrupar; rotulo: string }[] = [
   { valor: "dia", rotulo: "Dia" },
   { valor: "semana", rotulo: "Semana" },
   { valor: "mes", rotulo: "Mês" },
 ];
-const NOME_HORARIO: Record<string, string> = { D1: "1º tempo (D1)", D2: "2º tempo (D2)" };
+const NOME_HORARIO: Record<string, string> = { D1: "1º horário (13:30–15h)", D2: "2º horário (15:30–17h)" };
 
 /* ------------------------------------------------------------------ peças de interface */
 
@@ -147,6 +147,7 @@ export default function TelaRelatorios() {
   const [intervalo, setIntervalo] = useState(() => periodoDoPreset("30d", hoje));
   const [sala, setSala] = useState<number | null>(null);
   const [horario, setHorario] = useState<Horario>("");
+  const [distrito, setDistrito] = useState("");
   const [agrupar, setAgrupar] = useState<Agrupar>("dia");
   const [dados, setDados] = useState<Relatorio | null>(null);
   const [carregando, setCarregando] = useState(true);
@@ -163,7 +164,7 @@ export default function TelaRelatorios() {
     const numeroPedido = pedido.current;
     setCarregando(true);
     api
-      .relatorioPresencas({ ...intervalo, sala, horario, agrupar })
+      .relatorioPresencas({ ...intervalo, sala, horario, agrupar, distrito })
       .then((r) => {
         if (numeroPedido !== pedido.current) return;
         setDados(r);
@@ -175,7 +176,7 @@ export default function TelaRelatorios() {
       .finally(() => {
         if (numeroPedido === pedido.current) setCarregando(false);
       });
-  }, [intervalo, sala, horario, agrupar, intervaloValido]);
+  }, [intervalo, sala, horario, agrupar, distrito, intervaloValido]);
 
   function escolherPreset(p: Preset) {
     setPreset(p);
@@ -193,11 +194,12 @@ export default function TelaRelatorios() {
 
   const alternarSala = (id: number) => setSala((atual) => (atual === id ? null : id));
   const nomeSala = dados?.salas.find((s) => s.id === sala)?.nome;
+  const nomeDistrito = dados?.distritos.find((d) => d.valor === distrito)?.nome ?? distrito;
 
   async function baixarExcel() {
     setBaixando(true);
     try {
-      await api.baixarRelatorioExcel({ ...intervalo, sala, horario, agrupar, minimo });
+      await api.baixarRelatorioExcel({ ...intervalo, sala, horario, agrupar, distrito, minimo });
     } catch (e) {
       setErro(textoDoErro(e));
     } finally {
@@ -230,6 +232,7 @@ export default function TelaRelatorios() {
         <p className="mb-4 hidden text-sm text-stone-700 print:block">
           <strong>Período:</strong> {formatarDataBR(dados.filtro.de)} a {formatarDataBR(dados.filtro.ate)} ·{" "}
           <strong>Sala:</strong> {nomeSala ?? "Todas"} · <strong>Horário:</strong> {horario ? NOME_HORARIO[horario] : "Todos"} ·{" "}
+          <strong>Distrito:</strong> {distrito ? nomeDistrito : "Todos"} ·{" "}
           <strong>Gerado em:</strong> {new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
         </p>
       )}
@@ -268,6 +271,19 @@ export default function TelaRelatorios() {
               ))}
             </select>
           </label>
+          <label className="min-w-36">
+            <Rotulo>Distrito</Rotulo>
+            <select
+              value={distrito}
+              onChange={(e) => setDistrito(e.target.value)}
+              className="w-full rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-sm"
+            >
+              <option value="">Todos</option>
+              {dados?.distritos.map((d) => (
+                <option key={d.valor} value={d.valor}>{d.nome}</option>
+              ))}
+            </select>
+          </label>
           <div>
             <Rotulo>Horário</Rotulo>
             <Segmentado rotulo="Horário" opcoes={HORARIOS} valor={horario} aoMudar={setHorario} />
@@ -277,7 +293,7 @@ export default function TelaRelatorios() {
             <Segmentado rotulo="Agrupar por" opcoes={AGRUPAMENTOS} valor={agrupar} aoMudar={setAgrupar} />
           </div>
         </div>
-        {(sala || horario) && (
+        {(sala || horario || distrito) && (
           <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
             <span className="text-stone-500">Filtrando:</span>
             {sala && (
@@ -288,6 +304,11 @@ export default function TelaRelatorios() {
             {horario && (
               <button type="button" onClick={() => setHorario("")} className="rounded-full bg-marca-50 px-3 py-0.5 font-semibold text-marca-700 ring-1 ring-marca-200 hover:bg-marca-100">
                 {NOME_HORARIO[horario]} ✕
+              </button>
+            )}
+            {distrito && (
+              <button type="button" onClick={() => setDistrito("")} className="rounded-full bg-marca-50 px-3 py-0.5 font-semibold text-marca-700 ring-1 ring-marca-200 hover:bg-marca-100">
+                Distrito: {nomeDistrito} ✕
               </button>
             )}
           </div>
@@ -301,20 +322,36 @@ export default function TelaRelatorios() {
         <p className="py-16 text-center text-stone-500">Carregando o painel...</p>
       ) : (
         <div className={`space-y-6 transition-opacity ${carregando ? "opacity-60" : ""}`} aria-busy={carregando}>
-          <Conteudo dados={dados} aoEscolherSala={alternarSala} salaAtiva={sala} aoEscolherHorario={(h) => setHorario((a) => (a === h ? "" : h))} />
+          <Conteudo
+            dados={dados}
+            aoEscolherSala={alternarSala}
+            salaAtiva={sala}
+            aoEscolherHorario={(h) => setHorario((a) => (a === h ? "" : h))}
+            distritoAtivo={distrito}
+            aoEscolherDistrito={(d) => setDistrito((a) => (a === d ? "" : d))}
+          />
         </div>
       )}
 
-      <SecaoBuscaAtiva sala={sala} horario={horario} nomeSala={nomeSala} minimo={minimo} aoMudarMinimo={setMinimo} />
+      <SecaoBuscaAtiva
+        sala={sala}
+        horario={horario}
+        distrito={distrito}
+        onde={[nomeSala, horario ? NOME_HORARIO[horario] : null, distrito ? `distrito ${nomeDistrito}` : null].filter(Boolean).join(" · ")}
+        minimo={minimo}
+        aoMudarMinimo={setMinimo}
+      />
     </div>
   );
 }
 
-function Conteudo({ dados, salaAtiva, aoEscolherSala, aoEscolherHorario }: {
+function Conteudo({ dados, salaAtiva, aoEscolherSala, aoEscolherHorario, distritoAtivo, aoEscolherDistrito }: {
   dados: Relatorio;
   salaAtiva: number | null;
   aoEscolherSala: (id: number) => void;
   aoEscolherHorario: (h: Horario) => void;
+  distritoAtivo: string;
+  aoEscolherDistrito: (d: string) => void;
 }) {
   const { totais, anterior, filtro } = dados;
   const agrupar = filtro.agrupar;
@@ -495,6 +532,35 @@ function Conteudo({ dados, salaAtiva, aoEscolherSala, aoEscolherHorario }: {
         </Painel>
       </div>
 
+      <div className="grid gap-6 lg:grid-cols-2">
+      <Painel
+        titulo="Por distrito"
+        subtitulo="Distrito do cadastro da criança · clique para filtrar"
+        acoes={<Legenda className="hidden xl:flex" />}
+        tabela={
+          <TabelaContagens
+            titulo="Distrito"
+            linhas={dados.por_distrito.map((d) => ({ chave: d.distrito, rotulo: `${d.nome} (${numero(d.criancas)} crianças)`, c: d }))}
+          />
+        }
+      >
+        {dados.por_distrito.length === 0 ? (
+          <p className="py-6 text-center text-stone-500">Sem registros.</p>
+        ) : (
+          <Barras100
+            linhas={dados.por_distrito.map((d) => ({
+              chave: d.distrito,
+              rotulo: d.nome,
+              detalhe: `${numero(d.criancas)} ${d.criancas === 1 ? "criança" : "crianças"} · ${numero(d.registros)} registros`,
+              c: d,
+            }))}
+            aoEscolher={(chave) => aoEscolherDistrito(String(chave))}
+            ativo={distritoAtivo || null}
+            limite={dados.limite_risco}
+          />
+        )}
+      </Painel>
+
       <Painel
         titulo="Por dia da semana"
         subtitulo="Em que dias as crianças mais faltam"
@@ -506,6 +572,7 @@ function Conteudo({ dados, salaAtiva, aoEscolherSala, aoEscolherHorario }: {
           limite={dados.limite_risco}
         />
       </Painel>
+      </div>
 
       <TabelaCriancas dados={dados} />
     </>
@@ -569,10 +636,11 @@ function TabelaCriancas({ dados }: { dados: Relatorio }) {
 }
 
 /** Quem faltou várias aulas seguidas, sem justificativa: para a coordenação ligar antes que a criança abandone. */
-function SecaoBuscaAtiva({ sala, horario, nomeSala, minimo, aoMudarMinimo }: {
+function SecaoBuscaAtiva({ sala, horario, distrito, onde, minimo, aoMudarMinimo }: {
   sala: number | null;
   horario: Horario;
-  nomeSala?: string;
+  distrito: string;
+  onde: string;
   minimo: number;
   aoMudarMinimo: (n: number) => void;
 }) {
@@ -582,7 +650,7 @@ function SecaoBuscaAtiva({ sala, horario, nomeSala, minimo, aoMudarMinimo }: {
   useEffect(() => {
     let valido = true;
     api
-      .buscaAtiva({ sala, horario, minimo })
+      .buscaAtiva({ sala, horario, distrito, minimo })
       .then((b) => {
         if (!valido) return;
         setBusca(b);
@@ -592,9 +660,8 @@ function SecaoBuscaAtiva({ sala, horario, nomeSala, minimo, aoMudarMinimo }: {
     return () => {
       valido = false;
     };
-  }, [sala, horario, minimo]);
+  }, [sala, horario, distrito, minimo]);
 
-  const onde = [nomeSala, horario ? NOME_HORARIO[horario] : null].filter(Boolean).join(" · ");
 
   return (
     <section id="busca-ativa" className="mt-6 scroll-mt-40 rounded-2xl border border-borda bg-white p-5 shadow-sm">

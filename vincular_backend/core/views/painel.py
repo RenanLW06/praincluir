@@ -14,7 +14,8 @@ from .base import ContextoAuditoriaMixin, _data_da_query
 
 
 def _filtros(request):
-    """Lê ?de=&ate= (padrão: últimos 30 dias), ?sala=, ?horario=D1|D2 e ?agrupar=dia|semana|mes."""
+    """Lê ?de=&ate= (padrão: últimos 30 dias), ?sala=, ?horario=D1|D2, ?distrito= (D1... ou "sem")
+    e ?agrupar=dia|semana|mes."""
     ate = _data_da_query(request, "ate", padrao=timezone.localdate())
     de = _data_da_query(request, "de", padrao=ate - dt.timedelta(days=29))
     if de > ate:
@@ -26,10 +27,11 @@ def _filtros(request):
         raise serializers.ValidationError({"agrupar": ["Use dia, semana ou mes."]})
     horario = request.query_params.get("horario") or None
     if horario not in (None, "D1", "D2"):
-        raise serializers.ValidationError({"horario": ["Use D1 ou D2."]})
+        raise serializers.ValidationError({"horario": ["Use D1 (1º horário) ou D2 (2º horário)."]})
     sala = request.query_params.get("sala")
     sala = int(sala) if sala and sala.isdigit() else None
-    return {"de": de, "ate": ate, "sala_id": sala, "horario": horario, "agrupar": agrupar}
+    distrito = (request.query_params.get("distrito") or "").strip()[:50] or None
+    return {"de": de, "ate": ate, "sala_id": sala, "horario": horario, "agrupar": agrupar, "distrito": distrito}
 
 
 def _minimo(request):
@@ -56,7 +58,8 @@ class BuscaAtivaView(ContextoAuditoriaMixin, APIView):
 
     def get(self, request):
         f = _filtros(request)
-        return Response(relatorios.busca_ativa(_minimo(request), f["sala_id"], f["horario"], timezone.localdate()))
+        return Response(relatorios.busca_ativa(_minimo(request), f["sala_id"], f["horario"], timezone.localdate(),
+                                               f["distrito"]))
 
 
 class ExportarRelatorioView(ContextoAuditoriaMixin, APIView):
@@ -67,7 +70,7 @@ class ExportarRelatorioView(ContextoAuditoriaMixin, APIView):
     def get(self, request):
         f = _filtros(request)
         relatorio = relatorios.relatorio_de_presencas(**f)
-        busca = relatorios.busca_ativa(_minimo(request), f["sala_id"], f["horario"], timezone.localdate())
+        busca = relatorios.busca_ativa(_minimo(request), f["sala_id"], f["horario"], timezone.localdate(), f["distrito"])
         nome_sala = Sala.objects.filter(pk=f["sala_id"]).values_list("nome", flat=True).first() if f["sala_id"] else None
         conteudo = relatorios_excel.gerar_excel(relatorio, busca, nome_sala)
         resposta = HttpResponse(conteudo, content_type=planilhas.XLSX_MIME)

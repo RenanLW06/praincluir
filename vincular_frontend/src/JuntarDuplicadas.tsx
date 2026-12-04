@@ -39,6 +39,8 @@ function Ficha({ c, escolhida, aoEscolher, nomeGrupo }: {
         <dd className="truncate" title={c.responsavel ?? ""}>{c.responsavel ?? "—"}</dd>
         <dt className="text-stone-500">Telefone</dt>
         <dd>{c.telefone ?? "—"}</dd>
+        <dt className="text-stone-500">Distrito</dt>
+        <dd>{c.distrito ?? "—"}</dd>
         <dt className="text-stone-500">Salas</dt>
         <dd>{c.salas.length ? c.salas.join(" | ") : <span className="text-stone-400">nenhuma</span>}</dd>
         <dt className="text-stone-500">Histórico</dt>
@@ -137,6 +139,18 @@ export default function JuntarDuplicadas({ aoFechar, aoMudar }: { aoFechar: () =
   const [pagina, setPagina] = useState(1);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [baixando, setBaixando] = useState(false);
+
+  async function baixar() {
+    setBaixando(true);
+    try {
+      await api.baixarDuplicadas();
+    } catch (e) {
+      setErro(textoDoErro(e));
+    } finally {
+      setBaixando(false);
+    }
+  }
 
   useEffect(() => {
     api.duplicadas().then(setGrupos).catch((e: unknown) => setErro(textoDoErro(e)));
@@ -169,6 +183,7 @@ export default function JuntarDuplicadas({ aoFechar, aoMudar }: { aoFechar: () =
         <p className="py-10 text-center text-stone-600">Nenhuma duplicada encontrada. 🎉</p>
       ) : (
         <>
+          <div className="flex flex-wrap items-center justify-between gap-2">
           <div role="radiogroup" aria-label="Filtrar" className="flex flex-wrap rounded-xl bg-stone-100 p-1 text-sm">
             {([["", `Todas (${grupos.length})`], ["alta", `Quase certas (${contar("alta")})`], ["conferir", `Para conferir (${contar("conferir")})`]] as const).map(([v, r]) => (
               <button
@@ -185,6 +200,16 @@ export default function JuntarDuplicadas({ aoFechar, aoMudar }: { aoFechar: () =
                 {r}
               </button>
             ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => void baixar()}
+            disabled={baixando}
+            title="Uma linha por cadastro, agrupadas, com a sugestão de qual fica"
+            className="rounded-xl border border-amarelo-200 bg-amarelo-50 px-4 py-2 text-sm font-bold text-amarelo-700 hover:bg-amarelo-100 disabled:opacity-50"
+          >
+            ⬇ {baixando ? "Gerando..." : "Exportar planilha"}
+          </button>
           </div>
           <div className="space-y-3">
             {daPagina.map((g) => (

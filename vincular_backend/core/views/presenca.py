@@ -33,7 +33,7 @@ class PresencaViewSet(BaseViewSet):
 def _turma_resumida(turma):
     return {
         "turma": turma.pk, "sala": turma.sala.nome, "letra": turma.letra_id,
-        "dia_semana": turma.letra.dia_semana, "horario": turma.horario, "ano": turma.ano,
+        "dia_semana": turma.letra.dia_semana, "horario": turma.horario, "codigo": turma.codigo, "ano": turma.ano,
     }
 
 

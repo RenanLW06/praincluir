@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { codigoTurma } from "./calendario.ts";
 import { api, textoDoErro } from "./api.ts";
 import DiarioSala from "./DiarioSala.tsx";
 import Icone from "./Icones.tsx";
@@ -7,7 +8,7 @@ import { Cabecalho } from "./Layout.tsx";
 import { Aviso } from "./ui.tsx";
 import {
   chaveCelula, COLUNAS_GRADE, FILTROS_SITUACAO, filtrarSalas, gradeDaSala, linhasDaGrade, nivelOcupacao, porcentagem,
-  resumoDaSala,
+  resumoDaSala, rotuloFaixaIdade,
 } from "./salas.ts";
 import type { FiltroSituacao } from "./salas.ts";
 import type { DiaTurma, Sala, Turma, UsuarioResumo } from "./tipos.ts";
@@ -381,6 +382,7 @@ export default function TelaSalas() {
                             {COLUNAS_GRADE.map((c) => {
                               const chave = chaveCelula(l.letra, c.horario);
                               const t = grade.get(chave);
+                              const codigo = codigoTurma(l.letra, c.horario);
                               if (!t) {
                                 return (
                                   <td key={chave}>
@@ -389,9 +391,9 @@ export default function TelaSalas() {
                                       disabled={criando !== null}
                                       onClick={() => void criarTurma(sala, l.letra, c.horario)}
                                       className="flex h-16 w-full items-center justify-center rounded-xl border-2 border-dashed border-stone-200 text-stone-400 transition hover:border-laranja hover:bg-laranja-50 hover:text-laranja-700"
-                                      aria-label={`Criar turma: ${l.dia}, ${c.rotulo}`}
+                                      aria-label={`Criar turma ${codigo}: ${l.dia}, ${c.rotulo}`}
                                     >
-                                      {criando === `${sala.id}-${chave}` ? "Criando..." : "+ Criar"}
+                                      {criando === `${sala.id}-${chave}` ? "Criando..." : `+ Criar ${codigo}`}
                                     </button>
                                   </td>
                                 );
@@ -404,10 +406,16 @@ export default function TelaSalas() {
                                     type="button"
                                     onClick={() => setTurmaAberta(t.id)}
                                     className={`flex h-16 w-full flex-col justify-between rounded-xl border px-3 py-2 text-left transition hover:-translate-y-0.5 hover:shadow-md ${COR_OCUPACAO[nivel].fundo}`}
-                                    aria-label={`Turma ${l.dia}, ${c.rotulo}: ${ocupadas} de ${t.capacidade}`}
+                                    aria-label={`Turma ${codigo}, ${l.dia}, ${c.rotulo}: ${ocupadas} de ${t.capacidade}${t.idade_min != null ? `, idades ${rotuloFaixaIdade(t.idade_min, t.idade_max)}` : ""}`}
                                   >
-                                    <span className={`text-lg font-extrabold leading-none ${COR_OCUPACAO[nivel].texto}`}>
-                                      {ocupadas}<span className="text-xs font-semibold text-stone-400">/{t.capacidade}</span>
+                                    <span className="flex items-baseline justify-between gap-2">
+                                      <span className={`text-lg font-extrabold leading-none ${COR_OCUPACAO[nivel].texto}`}>
+                                        {ocupadas}<span className="text-xs font-semibold text-stone-400">/{t.capacidade}</span>
+                                      </span>
+                                      <span className="truncate text-xs font-semibold text-stone-600" title="Idades das crianças matriculadas">
+                                        <span className="text-stone-400">{codigo}</span>
+                                        {rotuloFaixaIdade(t.idade_min, t.idade_max) && ` · ${rotuloFaixaIdade(t.idade_min, t.idade_max)}`}
+                                      </span>
                                     </span>
                                     <span className="h-1.5 w-full overflow-hidden rounded-full bg-white">
                                       <span className={`block h-full ${COR_OCUPACAO[nivel].barra}`} style={{ width: `${porcentagem(ocupadas, t.capacidade)}%` }} />

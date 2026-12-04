@@ -193,7 +193,7 @@ class MatriculaTests(BaseApi):
         outra_a_d1 = self.turma(self.outra_sala, "A", "D1")
         resposta = self.matricular_api(c, outra_a_d1)
         self.assertEqual(resposta.status_code, 400)
-        self.assertIn("neste tempo (D1)", str(resposta.json()))
+        self.assertIn("neste horário (A1)", str(resposta.json()))
 
     def test_todas_as_atividades_no_mesmo_dia(self):
         c = self.crianca(1)

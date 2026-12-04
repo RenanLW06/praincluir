@@ -6,12 +6,14 @@ registrado na auditoria (pelos gatilhos do banco).
 """
 import unicodedata
 from collections import defaultdict
+from datetime import date
 
 from django.db import connection, transaction
 from django.db.models import Count, Q
 from django.utils import timezone
 
 from .models import Crianca, Matricula, Ocorrencia, ParNaoDuplicado, Presenca, Realocacao
+from .planilhas import gerar_xlsx
 
 CAMPOS_COMPLETAVEIS = ["data_nascimento", "responsavel", "telefone", "codigo_rm", "distrito", "foto"]
 NOMES_DIAS = {1: "Seg", 2: "Ter", 3: "Qua", 4: "Qui", 5: "Sex", 6: "Sáb", 7: "Dom"}
@@ -59,12 +61,13 @@ def _detalhes(ids):
     for m in (Matricula.objects.filter(crianca_id__in=ids, data_fim__isnull=True)
               .select_related("turma__sala", "turma__letra")
               .order_by("turma__letra__dia_semana", "turma__horario")):
-        salas[m.crianca_id].append(f"{NOMES_DIAS.get(m.turma.letra.dia_semana, '?')} · {m.turma.horario} · {m.turma.sala.nome}")
+        salas[m.crianca_id].append(f"{NOMES_DIAS.get(m.turma.letra.dia_semana, '?')} · {m.turma.codigo} · {m.turma.sala.nome}")
     return [
         {
             "id": c.pk, "nome": c.nome, "codigo_v": c.codigo_v,
             "data_nascimento": c.data_nascimento.isoformat() if c.data_nascimento else None,
             "responsavel": c.responsavel, "telefone": c.telefone, "criado_em": c.criado_em.isoformat(),
+            "distrito": c.distrito, "codigo_rm": c.codigo_rm,
             "salas": salas[c.pk], "presencas": c.n_presencas, "registros": c.n_registros,
         }
         for c in (criancas[i] for i in ids)
@@ -91,6 +94,25 @@ def listar_duplicadas():
         })
     grupos.sort(key=lambda g: (g["confianca"] != "alta", g["nome"]))
     return grupos
+
+
+def planilha_duplicadas():
+    """As possíveis duplicadas em .xlsx: uma linha por cadastro, agrupadas, com a sugestão de qual fica."""
+    cabecalhos = ["Grupo", "Confiança", "Sugestão", "Código V", "Nome", "Nascimento", "Responsável", "Telefone",
+                  "Distrito", "Código RM", "Salas", "Presenças", "Registros", "Cadastrada em"]
+    linhas = []
+    for numero, g in enumerate(listar_duplicadas(), start=1):
+        fica = next(c["codigo_v"] for c in g["criancas"] if c["id"] == g["sugerida"])
+        for c in g["criancas"]:
+            linhas.append([
+                numero, "Quase certa" if g["confianca"] == "alta" else "Conferir",
+                "Fica" if c["id"] == g["sugerida"] else f"Juntar em {fica}",
+                c["codigo_v"], c["nome"],
+                date.fromisoformat(c["data_nascimento"]).strftime("%d/%m/%Y") if c["data_nascimento"] else "",
+                c["responsavel"] or "", c["telefone"] or "", c["distrito"] or "", c["codigo_rm"] or "",
+                " | ".join(c["salas"]), c["presencas"], c["registros"], date.fromisoformat(c["criado_em"][:10]).strftime("%d/%m/%Y"),
+            ])
+    return gerar_xlsx("Possíveis duplicadas", cabecalhos, linhas)
 
 
 def marcar_como_diferentes(id_a, id_b):

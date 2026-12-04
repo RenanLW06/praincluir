@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 
-import { chaveCelula, COLUNAS_GRADE, gradeDaSala, nivelOcupacao, resumoDaSala } from "./salas.ts";
+import { codigoTurma } from "./calendario.ts";
+import { chaveCelula, COLUNAS_GRADE, gradeDaSala, nivelOcupacao, resumoDaSala, rotuloFaixaIdade } from "./salas.ts";
 import type { Sala, Turma } from "./tipos.ts";
 
 import { COR_OCUPACAO } from "./SalasUi.tsx";
@@ -43,7 +44,7 @@ export default function VisaoGeral({ salas, turmas, linhas, criando, aoAbrirTurm
                     title={`${c.rotulo} (${c.horas})`}
                     className={`sticky top-9 z-20 border-b border-borda bg-stone-50 px-1 pb-1.5 text-center text-xs font-medium text-stone-500 ${c.horario === "D1" ? "border-l" : ""}`}
                   >
-                    {c.horario}
+                    {codigoTurma(l.letra, c.horario)}
                   </th>
                 )),
               )}
@@ -96,7 +97,7 @@ export default function VisaoGeral({ salas, turmas, linhas, criando, aoAbrirTurm
                             type="button"
                             onClick={() => aoAbrirTurma(t.id)}
                             aria-label={`Turma ${s.nome}, ${l.dia}, ${c.rotulo}: ${ocupadas} de ${t.capacidade}`}
-                            title={`${s.nome} · ${l.dia} · ${c.rotulo}: ${ocupadas} de ${t.capacidade}`}
+                            title={`${s.nome} · ${codigoTurma(l.letra, c.horario)} (${l.dia}, ${c.rotulo}): ${ocupadas} de ${t.capacidade}${t.idade_min != null ? ` · ${rotuloFaixaIdade(t.idade_min, t.idade_max)}` : ""}`}
                             className={`flex h-9 w-full min-w-11 items-center justify-center rounded-lg border text-sm font-bold transition hover:-translate-y-0.5 hover:shadow ${COR_OCUPACAO[nivel].fundo} ${COR_OCUPACAO[nivel].texto}`}
                           >
                             {ocupadas}

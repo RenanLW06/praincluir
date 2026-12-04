@@ -9,7 +9,26 @@ Tudo roda com Docker num servidor Linux (uma VPS simples de 2 GB de RAM basta):
 | `web`    | Caddy: serve o site, repassa `/api` para a API e **pede e renova o HTTPS sozinho**. |
 | `backup` | Backup diário do banco e das fotos, guardando os últimos 30 dias. |
 
-## 1. Primeira instalação
+## 0. Opção gratuita: Oracle Cloud + DuckDNS
+
+1. **Servidor**: crie uma conta na Oracle Cloud (plano *Always Free*; pede cartão só para verificar) e uma instância
+   **Ubuntu** no formato `VM.Standard.A1.Flex` (ARM, até 4 CPUs e 24 GB grátis; 1 CPU e 6 GB já sobram).
+   Em *Networking → Security List*, adicione regras de entrada TCP para as portas **80** e **443** (origem `0.0.0.0/0`).
+2. **Endereço**: em duckdns.org, entre com o Google/GitHub, crie um nome (ex.: `minhaong.duckdns.org`) e coloque o
+   IP público da instância.
+3. **Instalar**: entre no servidor por SSH e rode:
+
+```bash
+git clone https://github.com/RenanLW06/praincluir.git
+cd praincluir/deploy
+sudo bash instalar.sh
+```
+
+O script instala o Docker, libera as portas no firewall do Ubuntu, cria o `.env` com senhas geradas, sobe tudo e
+pede o primeiro administrador. Depois é só abrir `https://minhaong.duckdns.org` e importar as planilhas pela tela
+**Importação**. (Repositório privado: o `git clone` pede seu usuário do GitHub e um *token* no lugar da senha.)
+
+## 1. Primeira instalação (qualquer servidor)
 
 1. Aponte o domínio (ex.: `presenca.suaong.org.br`) para o IP do servidor e libere as portas 80 e 443.
 2. Instale o Docker no servidor e copie (ou clone) este repositório.

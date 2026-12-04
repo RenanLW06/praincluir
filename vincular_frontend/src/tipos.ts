@@ -21,10 +21,13 @@ export interface Turma {
   sala: number;
   sala_nome: string;
   letra: string;
-  horario: "D1" | "D2"; // D1 = 1º tempo (13:30–15:30), D2 = 2º tempo (15:30–17:30)
+  horario: "D1" | "D2"; // D1 = 1º horário (13:30–15h), D2 = 2º (15:30–17h); na tela: letra + número (A1, C2)
   capacidade: number;
   ano: number;
   ocupadas?: number;
+  codigo?: string; // A1, C2...
+  idade_min?: number | null; // faixa de idade de quem está matriculado hoje
+  idade_max?: number | null;
 }
 
 export type Situacao = "presente" | "atrasado" | "ausente" | "ausente_justificada";
@@ -45,6 +48,8 @@ export interface CriancaDuplicada {
   responsavel: string | null;
   telefone: string | null;
   criado_em: string;
+  distrito: string | null;
+  codigo_rm: string | null;
   salas: string[];
   presencas: number;
   registros: number;
@@ -105,7 +110,7 @@ export interface Crianca {
   foto: string | null; // URL
   distrito: string | null;
   ativo: boolean;
-  salas?: string[]; // só com ?com_salas=1: "Quarta · D1 · Judô"
+  salas?: string[]; // só com ?com_salas=1: "Quarta · C1 · Judô"
   criado_em?: string;
   atualizado_em?: string;
 }
@@ -149,6 +154,8 @@ export interface Matricula {
   crianca: number;
   crianca_nome: string;
   crianca_codigo_v: string;
+  crianca_nascimento: string | null;
+  crianca_idade: number | null;
   turma: number;
   data_inicio: string;
   data_fim: string | null;

@@ -1,9 +1,9 @@
 import type { DiaTurma, Turma } from "./tipos.ts";
 
-/** As duas colunas da grade: D1 é o 1º tempo do dia e D2 o 2º. */
+/** As duas colunas da grade: o 1º horário (D1) e o 2º (D2) do dia. */
 export const COLUNAS_GRADE: { horario: "D1" | "D2"; rotulo: string; horas: string }[] = [
-  { horario: "D1", rotulo: "D1 · 1º tempo", horas: "13:30–15:30" },
-  { horario: "D2", rotulo: "D2 · 2º tempo", horas: "15:30–17:30" },
+  { horario: "D1", rotulo: "1º horário", horas: "13:30–15h" },
+  { horario: "D2", rotulo: "2º horário", horas: "15:30–17h" },
 ];
 
 const NOMES_CURTOS: Record<number, string> = {
@@ -100,4 +100,34 @@ export function filtrarSalas<S extends { id: number; nome: string; ativa: boolea
         return true;
     }
   });
+}
+
+/** "6–10 anos", "8 anos" ou null (turma vazia ou sem datas de nascimento). */
+export function rotuloFaixaIdade(min: number | null | undefined, max: number | null | undefined): string | null {
+  if (min == null || max == null) return null;
+  return min === max ? `${min} ${min === 1 ? "ano" : "anos"}` : `${min}–${max} anos`;
+}
+
+export type Encaixe = "dentro" | "perto" | "fora";
+
+/**
+ * Se uma criança combina com a faixa de idade da turma: dentro da faixa, a 1 ano dela ("perto") ou fora.
+ * null quando não dá para saber (sem data de nascimento ou turma sem idades).
+ */
+export function encaixeNaFaixa(idade: number | null, min: number | null | undefined, max: number | null | undefined): Encaixe | null {
+  if (idade === null || min == null || max == null) return null;
+  if (idade >= min && idade <= max) return "dentro";
+  return idade >= min - 1 && idade <= max + 1 ? "perto" : "fora";
+}
+
+/** Idades de uma lista (ignora quem não tem data): mínimo, máximo, média e quantas sem data. */
+export function resumoIdades(idades: (number | null)[]): { min: number | null; max: number | null; media: number | null; semData: number } {
+  const validas = idades.filter((i): i is number => i !== null);
+  if (validas.length === 0) return { min: null, max: null, media: null, semData: idades.length };
+  return {
+    min: Math.min(...validas),
+    max: Math.max(...validas),
+    media: Math.round((10 * validas.reduce((a, b) => a + b, 0)) / validas.length) / 10,
+    semData: idades.length - validas.length,
+  };
 }

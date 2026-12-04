@@ -116,7 +116,7 @@ class ImportacaoMatriculasTests(BaseApi):
         self.assertEqual(previa["matriculas_novas"], 5)
         mensagens = " ".join(a["mensagem"] for a in previa["avisos"])
         self.assertIn("mais de um dia", mensagens)
-        self.assertIn("2 salas no mesmo tempo (Segunda-feira, D1 = 1º tempo)", mensagens)
+        self.assertIn("2 salas no mesmo horário (Segunda-feira, A1 = 1º horário)", mensagens)
 
         gravada = self.enviar(arquivos, confirmar=True).json()
         self.assertTrue(gravada["aplicado"])

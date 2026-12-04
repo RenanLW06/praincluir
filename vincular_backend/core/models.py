@@ -149,9 +149,17 @@ class DiaTurma(models.Model):
 
 
 class Horario(models.TextChoices):
-    # D1 e D2 são os dois tempos do dia.
-    D1 = "D1", "D1 · 1º tempo (13:30–15:30)"
-    D2 = "D2", "D2 · 2º tempo (15:30–17:30)"
+    # Guardados como D1/D2 (é como vêm nas planilhas dos dias); na tela viram 1 e 2.
+    D1 = "D1", "1º horário (13:30–15h)"
+    D2 = "D2", "2º horário (15:30–17h)"
+
+
+HORAS_DO_HORARIO = {"D1": "13:30–15h", "D2": "15:30–17h"}
+
+
+def codigo_turma(letra, horario):
+    """Sigla da turma: letra do dia + número do horário (segunda 1º horário = A1, quarta 2º = C2)."""
+    return f"{letra}{str(horario)[-1:]}"
 
 
 class Turma(models.Model):
@@ -172,8 +180,12 @@ class Turma(models.Model):
             models.CheckConstraint(condition=Q(horario__in=["D1", "D2"]), name="ck_turma_horario"),
         ]
 
+    @property
+    def codigo(self):
+        return codigo_turma(self.letra_id, self.horario)
+
     def __str__(self):
-        return f"{self.sala} · {self.letra_id} · {self.horario}"
+        return f"{self.sala} · {self.codigo}"
 
 
 class Matricula(models.Model):

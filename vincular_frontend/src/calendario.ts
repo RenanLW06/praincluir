@@ -10,13 +10,24 @@ export const NOMES_DIAS: Record<number, string> = {
   7: "domingo",
 };
 
-// D1 e D2 não são dias da semana: são os dois tempos do dia.
+// D1 e D2 (como vêm nas planilhas) são os dois horários do dia. Na tela, a turma aparece como
+// letra do dia + número do horário: segunda 1º horário = A1, quarta 2º horário = C2.
 const HORARIOS: Record<string, string> = {
-  D1: "13:30–15:30",
-  D2: "15:30–17:30",
+  D1: "13:30–15h",
+  D2: "15:30–17h",
 };
 
-const TEMPOS: Record<string, string> = { D1: "1º tempo", D2: "2º tempo" };
+const TEMPOS: Record<string, string> = { D1: "1º horário", D2: "2º horário" };
+
+/** "A1", "C2"...: letra do dia (A = segunda ... E = sexta) + número do horário. */
+export function codigoTurma(letra: string, horario: string): string {
+  return `${letra}${horario.slice(-1)}`;
+}
+
+/** "1º horário (13:30–15h)". */
+export function nomeDoHorario(horario: string): string {
+  return TEMPOS[horario] ? `${TEMPOS[horario]} (${HORARIOS[horario]})` : horario;
+}
 
 const FORMATO = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -72,7 +83,7 @@ export function horarioDaTurma(turma: Pick<Turma, "horario">): string {
 }
 
 export function rotuloTurma(turma: Turma): string {
-  return `${turma.horario} · ${TEMPOS[turma.horario] ?? ""} (${horarioDaTurma(turma)}) · ${turma.sala_nome}`;
+  return `${codigoTurma(turma.letra, turma.horario)} · ${TEMPOS[turma.horario] ?? ""} (${horarioDaTurma(turma)}) · ${turma.sala_nome}`;
 }
 
 function comparar(a: Turma, b: Turma): number {

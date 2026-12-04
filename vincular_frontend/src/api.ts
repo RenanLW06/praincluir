@@ -385,6 +385,11 @@ export const api = {
     return (await requisicao<{ count: number; results: GrupoDuplicadas[] }>("/criancas/duplicadas/")).results;
   },
 
+  /** As possíveis duplicadas em planilha (uma linha por cadastro, com a sugestão de qual fica). */
+  baixarDuplicadas(): Promise<void> {
+    return baixar("/criancas/duplicadas/excel/", "possiveis_duplicadas.xlsx");
+  },
+
   juntarCriancas(manter: number, duplicada: number): Promise<ResultadoJuncao> {
     return requisicao<ResultadoJuncao>(`/criancas/${manter}/juntar/`, { metodo: "POST", corpo: { duplicada } });
   },
@@ -393,26 +398,29 @@ export const api = {
     return requisicao<null>(`/criancas/${a}/diferentes/`, { metodo: "POST", corpo: { outra: b } });
   },
 
-  relatorioPresencas(f: { de: string; ate: string; sala: number | null; horario: string; agrupar: string }): Promise<Relatorio> {
+  relatorioPresencas(f: { de: string; ate: string; sala: number | null; horario: string; agrupar: string; distrito: string }): Promise<Relatorio> {
     const q = new URLSearchParams({ de: f.de, ate: f.ate, agrupar: f.agrupar });
     if (f.sala) q.set("sala", String(f.sala));
     if (f.horario) q.set("horario", f.horario);
+    if (f.distrito) q.set("distrito", f.distrito);
     return requisicao<Relatorio>(`/relatorios/presencas/?${q}`);
   },
 
   /** O painel com os mesmos filtros, em Excel (uma aba por visão + a busca ativa). */
-  baixarRelatorioExcel(f: { de: string; ate: string; sala: number | null; horario: string; agrupar: string; minimo: number }): Promise<void> {
+  baixarRelatorioExcel(f: { de: string; ate: string; sala: number | null; horario: string; agrupar: string; distrito: string; minimo: number }): Promise<void> {
     const q = new URLSearchParams({ de: f.de, ate: f.ate, agrupar: f.agrupar, minimo: String(f.minimo) });
     if (f.sala) q.set("sala", String(f.sala));
     if (f.horario) q.set("horario", f.horario);
+    if (f.distrito) q.set("distrito", f.distrito);
     return baixar(`/relatorios/presencas/excel/?${q}`, `relatorio_presencas_${f.de}_${f.ate}.xlsx`);
   },
 
   /** Crianças com `minimo` ou mais faltas seguidas sem justificativa (nas aulas mais recentes). */
-  buscaAtiva(f: { sala: number | null; horario: string; minimo: number }): Promise<BuscaAtiva> {
+  buscaAtiva(f: { sala: number | null; horario: string; distrito: string; minimo: number }): Promise<BuscaAtiva> {
     const q = new URLSearchParams({ minimo: String(f.minimo) });
     if (f.sala) q.set("sala", String(f.sala));
     if (f.horario) q.set("horario", f.horario);
+    if (f.distrito) q.set("distrito", f.distrito);
     return requisicao<BuscaAtiva>(`/relatorios/busca-ativa/?${q}`);
   },
 
