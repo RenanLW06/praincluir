@@ -11,7 +11,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .. import duplicados, planilhas
+from .. import conciliacao, duplicados, planilhas
 from ..models import Auditoria, Crianca, DiaTurma, Matricula, Presenca, Realocacao, Sala, Usuario
 from ..permissions import AdminEscreveDemaisLeem, EhAdministrador, eh_administrador
 from ..serializers import (
@@ -116,6 +116,22 @@ class CriancaViewSet(BaseViewSet):
         nome = f"possiveis_duplicadas_{timezone.localdate().isoformat()}.xlsx"
         resposta["Content-Disposition"] = f'attachment; filename="{nome}"'
         return resposta
+
+    @action(detail=False, methods=["post"], permission_classes=[EhAdministrador], url_path="duplicadas/conciliacao")
+    def conciliacao(self, request):
+        """Planilha de conciliação com a lista oficial: prévia, ou aplica com ?confirmar=1."""
+        arquivo = request.FILES.get("arquivo")
+        if arquivo is None:
+            raise serializers.ValidationError({"arquivo": ["Envie a planilha de conciliação (.xlsx)."]})
+        try:
+            plano = conciliacao.planejar(conciliacao.ler(arquivo.read()))
+        except planilhas.ErroPlanilha as erro:
+            raise serializers.ValidationError({"arquivo": [str(erro)]}) from erro
+        resumo = conciliacao.resumir(plano)
+        confirmar = request.query_params.get("confirmar") in ("1", "true", "sim")
+        if confirmar and plano["acoes"]:
+            conciliacao.aplicar(plano)
+        return Response({**resumo, "aplicado": confirmar and bool(plano["acoes"])})
 
     @action(detail=True, methods=["post"], permission_classes=[EhAdministrador])
     def juntar(self, request, pk=None):

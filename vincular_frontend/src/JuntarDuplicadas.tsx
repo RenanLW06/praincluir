@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { api, textoDoErro } from "./api.ts";
 import { formatarDataBR } from "./criancaForm.ts";
+import ConciliacaoDuplicadas from "./ConciliacaoDuplicadas.tsx";
 import { Aviso, Modal } from "./ui.tsx";
 import type { CriancaDuplicada, GrupoDuplicadas } from "./tipos.ts";
 
@@ -143,6 +144,12 @@ export default function JuntarDuplicadas({ aoFechar, aoMudar }: { aoFechar: () =
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [baixando, setBaixando] = useState(false);
+  const [conciliando, setConciliando] = useState(false);
+
+  function carregar() {
+    setGrupos(null);
+    api.duplicadas().then(setGrupos).catch((e: unknown) => setErro(textoDoErro(e)));
+  }
 
   async function baixar() {
     setBaixando(true);
@@ -155,9 +162,7 @@ export default function JuntarDuplicadas({ aoFechar, aoMudar }: { aoFechar: () =
     }
   }
 
-  useEffect(() => {
-    api.duplicadas().then(setGrupos).catch((e: unknown) => setErro(textoDoErro(e)));
-  }, []);
+  useEffect(carregar, []);
 
   const visiveis = useMemo(() => (grupos ?? []).filter((g) => !filtro || g.confianca === filtro), [grupos, filtro]);
   const paginas = Math.max(1, Math.ceil(visiveis.length / POR_PAGINA));
@@ -180,7 +185,18 @@ export default function JuntarDuplicadas({ aoFechar, aoMudar }: { aoFechar: () =
     >
       {erro && <Aviso tipo="erro" aoFechar={() => setErro(null)}>{erro}</Aviso>}
       {aviso && <Aviso tipo="ok" aoFechar={() => setAviso(null)}>{aviso}</Aviso>}
-      {grupos === null ? (
+      {conciliando ? (
+        <ConciliacaoDuplicadas
+          aoVoltar={() => setConciliando(false)}
+          aoAplicar={(mensagem) => {
+            setConciliando(false);
+            setAviso(mensagem);
+            setPagina(1);
+            carregar();
+            aoMudar();
+          }}
+        />
+      ) : grupos === null ? (
         <p className="py-10 text-center text-stone-500">Procurando...</p>
       ) : grupos.length === 0 ? (
         <p className="py-10 text-center text-stone-600">Nenhuma duplicada encontrada. 🎉</p>
@@ -204,6 +220,15 @@ export default function JuntarDuplicadas({ aoFechar, aoMudar }: { aoFechar: () =
               </button>
             ))}
           </div>
+          <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setConciliando(true)}
+            title="Aplicar a planilha de conciliação com a lista oficial"
+            className="rounded-xl border border-green-200 bg-green-50 px-4 py-2 text-sm font-bold text-green-800 hover:bg-green-100"
+          >
+            ⬆ Aplicar conciliação
+          </button>
           <button
             type="button"
             onClick={() => void baixar()}
@@ -213,6 +238,7 @@ export default function JuntarDuplicadas({ aoFechar, aoMudar }: { aoFechar: () =
           >
             ⬇ {baixando ? "Gerando..." : "Exportar planilha"}
           </button>
+          </div>
           </div>
           <div className="space-y-3">
             {daPagina.map((g) => (
