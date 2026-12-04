@@ -34,10 +34,10 @@ test("resumo soma turmas, vagas ocupadas e capacidade", () => {
   assert.deepEqual(resumoDaSala(turmas, 99), { turmas: 0, ocupadas: 0, capacidade: 0 });
 });
 
-test("a grade tem duas colunas: D1 é o 1º tempo e D2 o 2º", () => {
+test("a grade tem duas colunas: 1º e 2º horário", () => {
   assert.deepEqual(COLUNAS_GRADE.map((c) => [c.horario, c.rotulo, c.horas]), [
-    ["D1", "D1 · 1º tempo", "13:30–15:30"],
-    ["D2", "D2 · 2º tempo", "15:30–17:30"],
+    ["D1", "1º horário", "13:30–15h"],
+    ["D2", "2º horário", "15:30–17h"],
   ]);
 });
 
@@ -69,4 +69,18 @@ test("filtro das salas: busca sem acento por nome ou monitor, situação e inati
   assert.deepEqual(ids({ situacao: "com_vagas" }), [1, 2]);
   assert.deepEqual(ids({ situacao: "sem_monitor" }), [2]);
   assert.deepEqual(ids({ situacao: "sem_turmas", inativas: true }), [3]);
+});
+
+test("faixa de idade da turma e se a criança encaixa", async () => {
+  const { encaixeNaFaixa, resumoIdades, rotuloFaixaIdade } = await import("./salas.ts");
+  assert.equal(rotuloFaixaIdade(6, 10), "6–10 anos");
+  assert.equal(rotuloFaixaIdade(8, 8), "8 anos");
+  assert.equal(rotuloFaixaIdade(null, null), null);
+  assert.equal(encaixeNaFaixa(7, 6, 8), "dentro");
+  assert.equal(encaixeNaFaixa(9, 6, 8), "perto");
+  assert.equal(encaixeNaFaixa(12, 6, 8), "fora");
+  assert.equal(encaixeNaFaixa(null, 6, 8), null);
+  assert.equal(encaixeNaFaixa(7, null, null), null);
+  assert.deepEqual(resumoIdades([6, 9, null, 8]), { min: 6, max: 9, media: 7.7, semData: 1 });
+  assert.deepEqual(resumoIdades([null]), { min: null, max: null, media: null, semData: 1 });
 });

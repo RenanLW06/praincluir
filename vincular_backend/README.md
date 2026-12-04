@@ -37,6 +37,14 @@ Nas demais chamadas, envie o cabeçalho `Authorization: Token <token>`.
   depois disso a API responde 429. Atrás de proxy, defina `DJANGO_NUM_PROXIES` para o IP certo ser usado.
 - `GET /api/saude/` (sem login) diz se a API e o banco estão no ar: usado pelo Docker e por monitoramento.
 
+## Turmas e horários
+
+A turma é sala + dia + horário + ano. No banco o horário fica como `D1`/`D2` (como nas planilhas dos dias), mas na tela
+e nos textos a turma aparece pela **sigla**: letra do dia + número do horário. Ex.: segunda no 1º horário = **A1**,
+quarta no 2º horário = **C2** (A = segunda ... E = sexta). Horários: **1º 13:30–15h** e **2º 15:30–17h**.
+A turma traz `codigo` (A1...) e a faixa de idade de quem está matriculado hoje (`idade_min`, `idade_max`);
+a matrícula traz `crianca_idade`.
+
 ## Perfis
 
 | Perfil | Pode |
@@ -53,6 +61,7 @@ O monitor é ligado às turmas pela sala (`sala.profissional`).
 | `/api/usuarios/` | acessos (admin). Nada é apagado: desative com `ativo=false`. Monitor recebe `salas: [ids]` (cada sala tem um só monitor, então escolher uma sala a tira de quem a tinha). Desativar ou virar administrador solta as salas. Trocar a senha encerra as sessões abertas. O admin não pode desativar nem rebaixar a si mesmo. Mostra `ultimo_acesso` |
 | `/api/criancas/` | CRUD (admin escreve). Filtros: `?search=`, `?ativo=`, `?distrito=`, `?sem_turma=1` (sem matrícula em andamento), `?sala=<id>` (matriculadas hoje na sala) |
 | `GET /api/criancas/{id}/foto/` | a foto, só com login (monitor: só das crianças dele). O campo `foto` da criança já traz esse endereço com `?v=` |
+| `GET /api/criancas/duplicadas/excel/` | (admin) as possíveis duplicadas em `.xlsx`: uma linha por cadastro, agrupadas, com a sugestão de qual fica |
 | `GET /api/criancas/duplicadas/` | (admin) grupos de crianças ativas com o mesmo nome (sem acento/caixa), com `confianca` (`alta`: mesmo nascimento/responsável; `conferir`) e o que cada uma tem |
 | `POST /api/criancas/{id}/juntar/` | (admin) `{"duplicada": id}`: leva matrículas, presenças, realocações e registros da duplicada para esta, completa os dados vazios e desliga a duplicada (tudo na auditoria) |
 | `POST /api/criancas/{id}/diferentes/` | (admin) `{"outra": id}`: são pessoas diferentes; o par some da lista de duplicadas |
@@ -62,10 +71,10 @@ O monitor é ligado às turmas pela sala (`sala.profissional`).
 | `/api/realocacoes/` | realocação de um dia (somente administrador) |
 | `/api/criancas/{id}/presencas/?data=AAAA-MM-DD&ano=AAAA` | **GET** presença pela criança: salas (matrículas ativas), aulas da data com a situação, histórico do ano e resumo (frequência) |
 | `/api/criancas/{id}/presencas/` | **POST** (só administrador) `{"data": "...", "turma": 1, "situacao": "ausente_justificada", "justificativa": "..."}` marca uma aula da criança; sem `turma`, marca todas as aulas dela na data |
-| `/api/criancas/?search=...&com_salas=1` | lista de crianças com o campo `salas` ("Quarta · D1 · Judô"), para distinguir nomes iguais |
+| `/api/criancas/?search=...&com_salas=1` | lista de crianças com o campo `salas` ("Quarta · C1 · Judô"), para distinguir nomes iguais |
 | `/api/presencas/` | consulta de presenças (monitor: só das salas dele); criar, editar e excluir é só do administrador |
-| `GET /api/relatorios/presencas/?de=&ate=&sala=&horario=D1&agrupar=dia\|semana\|mes` | (só administrador) painel de presenças: totais e taxa, comparação com o período anterior de mesmo tamanho, série no tempo, por sala, por horário, por dia da semana, mapa sala × dia e crianças que mais faltaram. Sem datas: últimos 30 dias; no máximo 2 anos |
-| `GET /api/relatorios/busca-ativa/?minimo=3&sala=&horario=` | (admin) crianças com `minimo` (2 a 20) ou mais faltas seguidas sem justificativa nas aulas mais recentes (últimos 120 dias), com responsável e telefone |
+| `GET /api/relatorios/presencas/?de=&ate=&sala=&horario=D1&distrito=D4&agrupar=dia\|semana\|mes` | (só administrador) painel de presenças: totais e taxa, comparação com o período anterior de mesmo tamanho, série no tempo, por sala, por horário, por distrito (`distrito=sem` = sem distrito no cadastro), por dia da semana, mapa sala × dia e crianças que mais faltaram. Sem datas: últimos 30 dias; no máximo 2 anos |
+| `GET /api/relatorios/busca-ativa/?minimo=3&sala=&horario=&distrito=` | (admin) crianças com `minimo` (2 a 20) ou mais faltas seguidas sem justificativa nas aulas mais recentes (últimos 120 dias), com responsável e telefone |
 | `GET /api/relatorios/presencas/excel/?<mesmos filtros do painel>&minimo=3` | (admin) o painel em `.xlsx`: resumo, série, por sala, por horário, por dia da semana, sala × dia, crianças que mais faltaram e busca ativa |
 | `/api/ocorrencias/?crianca=&tipo=` | registros da criança: `tipo` = `evolucao` ou `ocorrido`, `data` (dia do fato, não pode ser futura), `texto`. Monitor e administrador escrevem; quem escreveu (ou o administrador) edita; só o administrador exclui |
 | `/api/diarios/?sala=&data=` | diário das salas: uma página por sala e dia (`sala`, `data`, `texto`). O monitor lê e escreve só nas salas dele; o administrador, em todas; só o administrador exclui |

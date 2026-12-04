@@ -27,6 +27,14 @@ from .permissions import eh_administrador
 from .services import criancas_visiveis, turmas_do_usuario, validar_data_da_turma
 
 
+def idade_hoje(nascimento):
+    """Idade em anos completos hoje (None sem data de nascimento)."""
+    if nascimento is None:
+        return None
+    hoje = timezone.localdate()
+    return hoje.year - nascimento.year - ((hoje.month, hoje.day) < (nascimento.month, nascimento.day))
+
+
 def normalizar_justificativa(situacao, justificativa):
     """Justificativa é obrigatória só para ausência justificada; nas demais é descartada."""
     justificativa = (justificativa or "").strip() or None
@@ -193,11 +201,7 @@ class CriancaSerializer(serializers.ModelSerializer):
         read_only_fields = ["criado_em", "atualizado_em"]
 
     def get_idade(self, obj):
-        hoje = timezone.localdate()
-        nasc = obj.data_nascimento
-        if nasc is None:
-            return None
-        return hoje.year - nasc.year - ((hoje.month, hoje.day) < (nasc.month, nasc.day))
+        return idade_hoje(obj.data_nascimento)
 
     def validate_nome(self, valor):
         valor = " ".join(valor.split())
@@ -285,12 +289,23 @@ class DiaTurmaSerializer(serializers.ModelSerializer):
 class TurmaSerializer(serializers.ModelSerializer):
     sala_nome = serializers.CharField(source="sala.nome", read_only=True)
     ocupadas = serializers.IntegerField(read_only=True)
+    codigo = serializers.CharField(read_only=True)  # A1, C2...
+    # Faixa de idade de quem está matriculado hoje (para pôr crianças novas com outras da mesma idade).
+    idade_min = serializers.SerializerMethodField()
+    idade_max = serializers.SerializerMethodField()
 
     IDENTIDADE = ("sala", "letra", "horario", "ano")
 
     class Meta:
         model = Turma
-        fields = ["id", "sala", "sala_nome", "letra", "horario", "capacidade", "ano", "ocupadas"]
+        fields = ["id", "sala", "sala_nome", "letra", "horario", "codigo", "capacidade", "ano", "ocupadas",
+                  "idade_min", "idade_max"]
+
+    def get_idade_min(self, obj):
+        return idade_hoje(getattr(obj, "nasc_mais_novo", None))
+
+    def get_idade_max(self, obj):
+        return idade_hoje(getattr(obj, "nasc_mais_velho", None))
 
     def validate(self, attrs):
         if self.instance is not None:
@@ -311,10 +326,16 @@ class TurmaSerializer(serializers.ModelSerializer):
 class MatriculaSerializer(serializers.ModelSerializer):
     crianca_nome = serializers.CharField(source="crianca.nome", read_only=True)
     crianca_codigo_v = serializers.CharField(source="crianca.codigo_v", read_only=True)
+    crianca_nascimento = serializers.DateField(source="crianca.data_nascimento", read_only=True)
+    crianca_idade = serializers.SerializerMethodField()
 
     class Meta:
         model = Matricula
-        fields = ["id", "crianca", "crianca_nome", "crianca_codigo_v", "turma", "data_inicio", "data_fim"]
+        fields = ["id", "crianca", "crianca_nome", "crianca_codigo_v", "crianca_nascimento", "crianca_idade",
+                  "turma", "data_inicio", "data_fim"]
+
+    def get_crianca_idade(self, obj):
+        return idade_hoje(obj.crianca.data_nascimento)
 
     def validate_crianca(self, crianca):
         if self.instance is None and not crianca.ativo:

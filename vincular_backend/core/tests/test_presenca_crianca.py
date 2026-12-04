@@ -106,8 +106,8 @@ class PresencaDaCriancaTests(BaseApi):
         gemea.save()
         r = self.admin_api.get("/api/criancas/?search=Crianca 1&com_salas=1").json()["results"]
         salas = {item["codigo_v"]: item["salas"] for item in r}
-        self.assertEqual(salas["T001"], ["Segunda · D1 · Sala Teste", "Segunda · D2 · Outra Sala"])
+        self.assertEqual(salas["T001"], ["Segunda · A1 · Sala Teste", "Segunda · A2 · Outra Sala"])
         self.assertEqual(salas["T009"], [])
         # O monitor só vê as salas dele.
         r = self.monitor_api.get("/api/criancas/?search=Crianca&com_salas=1").json()["results"]
-        self.assertEqual(r[0]["salas"], ["Segunda · D1 · Sala Teste"])
+        self.assertEqual(r[0]["salas"], ["Segunda · A1 · Sala Teste"])

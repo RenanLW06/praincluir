@@ -108,3 +108,42 @@ class FiltroPorSalaTests(BaseApi):
         self.matricular(com_sala, self.turma(self.outra_sala, "A", "D1"))
         ids = {c["id"] for c in self.admin_api.get("/api/criancas/?sem_turma=1&ativo=true").json()["results"]}
         self.assertEqual(ids, {nunca.pk, encerrada.pk})
+
+
+class ExportarDuplicadasTests(BaseApi):
+    def setUp(self):
+        super().setUp()
+        Crianca.objects.create(nome="João da Silva", codigo_v="T001", data_nascimento=date(2017, 3, 1))
+        Crianca.objects.create(nome="JOAO DA SILVA", codigo_v="T002")
+
+    def test_planilha_com_um_cadastro_por_linha(self):
+        import io
+
+        from openpyxl import load_workbook
+
+        r = self.admin_api.get("/api/criancas/duplicadas/excel/")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertIn("possiveis_duplicadas_", r["Content-Disposition"])
+        linhas = list(load_workbook(io.BytesIO(r.content)).active.iter_rows(values_only=True))
+        self.assertEqual(linhas[0][:5], ("Grupo", "Confiança", "Sugestão", "Código V", "Nome"))
+        self.assertEqual(sorted(l[3] for l in linhas[1:]), ["T001", "T002"])
+        self.assertEqual({l[0] for l in linhas[1:]}, {1})
+        self.assertIn("Fica", [l[2] for l in linhas[1:]])
+        self.assertEqual(self.monitor_api.get("/api/criancas/duplicadas/excel/").status_code, 403)
+
+
+class IdadesNaTurmaTests(BaseApi):
+    def test_turma_mostra_faixa_de_idade_e_matricula_a_idade(self):
+        hoje = date.today()
+        nova = Crianca.objects.create(nome="Nova", codigo_v="T050", data_nascimento=date(hoje.year - 6, 1, 1))
+        velha = Crianca.objects.create(nome="Velha", codigo_v="T051", data_nascimento=date(hoje.year - 10, 1, 1))
+        sem_data = Crianca.objects.create(nome="Sem data", codigo_v="T052")
+        for c in (nova, velha, sem_data):
+            self.matricular(c, self.a_d1)
+        turma = self.admin_api.get(f"/api/turmas/{self.a_d1.pk}/").json()
+        self.assertEqual((turma["ocupadas"], turma["idade_min"], turma["idade_max"], turma["codigo"]), (3, 6, 10, "A1"))
+        vazia = self.admin_api.get(f"/api/turmas/{self.turma(self.sala, 'B', 'D2').pk}/").json()
+        self.assertEqual((vazia["idade_min"], vazia["idade_max"], vazia["codigo"]), (None, None, "B2"))
+        matriculas = self.admin_api.get(f"/api/matriculas/?turma={self.a_d1.pk}").json()["results"]
+        self.assertEqual(sorted((m["crianca_idade"] is None, m["crianca_idade"]) for m in matriculas),
+                         [(False, 6), (False, 10), (True, None)])

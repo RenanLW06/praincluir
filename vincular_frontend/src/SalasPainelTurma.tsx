@@ -1,15 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api, textoDoErro } from "./api.ts";
-import { hojeISO } from "./calendario.ts";
+import { codigoTurma, hojeISO } from "./calendario.ts";
 import { formatarDataBR } from "./criancaForm.ts";
 import { CAMPO_CSS, Iniciais } from "./FormCrianca.tsx";
 import Icone from "./Icones.tsx";
 import { Aviso, Modal } from "./ui.tsx";
-import { COLUNAS_GRADE, nivelOcupacao, porcentagem } from "./salas.ts";
+import { COLUNAS_GRADE, encaixeNaFaixa, nivelOcupacao, porcentagem, resumoIdades, rotuloFaixaIdade } from "./salas.ts";
+import type { Encaixe } from "./salas.ts";
 import type { Crianca, Matricula, Turma } from "./tipos.ts";
 
 import { COR_OCUPACAO } from "./SalasUi.tsx";
+
+const SELO_ENCAIXE: Record<Encaixe, { texto: string; cor: string }> = {
+  dentro: { texto: "mesma faixa de idade", cor: "bg-green-100 text-green-800" },
+  perto: { texto: "1 ano de diferença", cor: "bg-amarelo-100 text-amarelo-700" },
+  fora: { texto: "fora da faixa", cor: "bg-red-100 text-red-700" },
+};
 
 // ---------------------------------------------------------------- turma (matrículas)
 export default function PainelTurma({ turma, dia, aoFechar, aoMudar }: {
@@ -85,7 +92,10 @@ export default function PainelTurma({ turma, dia, aoFechar, aoMudar }: {
     }
   }
 
-  const ativas = matriculas ?? [];
+  // Mais novas primeiro: dá para ver de relance a faixa de idade da turma.
+  const ativas = [...(matriculas ?? [])].sort((a, b) => (a.crianca_idade ?? 99) - (b.crianca_idade ?? 99) || a.crianca_nome.localeCompare(b.crianca_nome, "pt-BR"));
+  const idades = resumoIdades(ativas.map((m) => m.crianca_idade));
+  const faixa = rotuloFaixaIdade(idades.min, idades.max);
   const jaMatriculadas = new Set(ativas.map((m) => m.crianca));
   const ocupadas = ativas.length;
   const nivel = nivelOcupacao(ocupadas, turma.capacidade);
@@ -129,7 +139,7 @@ export default function PainelTurma({ turma, dia, aoFechar, aoMudar }: {
   return (
     <Modal
       titulo={`${turma.sala_nome} · ${dia}`}
-      subtitulo={`${coluna?.rotulo ?? turma.horario} (${coluna?.horas ?? ""}) · turma ${turma.letra} · ${turma.ano}`}
+      subtitulo={`Turma ${codigoTurma(turma.letra, turma.horario)} · ${coluna?.rotulo ?? turma.horario} (${coluna?.horas ?? ""}) · ${turma.ano}`}
       aoFechar={aoFechar}
     >
       <div className={`rounded-2xl border p-4 ${COR_OCUPACAO[nivel].fundo}`}>
@@ -141,6 +151,13 @@ export default function PainelTurma({ turma, dia, aoFechar, aoMudar }: {
             <p className="text-sm text-stone-600">
               {nivel === "lotada" ? "Turma lotada" : `${turma.capacidade - ocupadas} vaga(s) livre(s)`}
             </p>
+            {faixa && (
+              <p className="mt-1 text-sm font-semibold text-stone-700">
+                Idades: {faixa}
+                {idades.media !== null && idades.min !== idades.max && <span className="font-normal text-stone-500"> · média {idades.media.toLocaleString("pt-BR")}</span>}
+                {idades.semData > 0 && <span className="font-normal text-stone-500"> · {idades.semData} sem data de nascimento</span>}
+              </p>
+            )}
           </div>
           <div className="flex items-end gap-2">
             <label className="text-xs font-medium text-stone-600">
@@ -191,6 +208,9 @@ export default function PainelTurma({ turma, dia, aoFechar, aoMudar }: {
                     Código V {m.crianca_codigo_v} · desde {formatarDataBR(m.data_inicio)}
                   </span>
                 </span>
+                <span className={`shrink-0 text-sm font-bold tabular-nums ${m.crianca_idade === null ? "text-stone-400" : "text-stone-800"}`}>
+                  {m.crianca_idade === null ? "sem idade" : `${m.crianca_idade} anos`}
+                </span>
                 <button
                   type="button"
                   disabled={ocupado}
@@ -231,14 +251,20 @@ export default function PainelTurma({ turma, dia, aoFechar, aoMudar }: {
           <ul className="mt-2 divide-y divide-stone-100 overflow-hidden rounded-xl border border-borda bg-white">
             {resultados.map((c) => {
               const ja = jaMatriculadas.has(c.id);
+              const encaixe = ja ? null : encaixeNaFaixa(c.idade, idades.min, idades.max);
               return (
                 <li key={c.id} className="flex items-center gap-3 px-3 py-2">
                   <Iniciais nome={c.nome} foto={c.foto} tamanho="h-8 w-8" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{c.nome}</span>
                     <span className="text-xs text-stone-500">Código V {c.codigo_v}
-                      {c.idade !== null && ` · ${c.idade} anos`}
+                      {c.idade !== null ? ` · ${c.idade} anos` : " · sem data de nascimento"}
                     </span>
+                    {encaixe && (
+                      <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold ${SELO_ENCAIXE[encaixe].cor}`}>
+                        {SELO_ENCAIXE[encaixe].texto}
+                      </span>
+                    )}
                   </span>
                   <button
                     type="button"
@@ -256,8 +282,9 @@ export default function PainelTurma({ turma, dia, aoFechar, aoMudar }: {
           </ul>
         )}
         <p className="mt-2 text-xs text-stone-500">
+          {faixa && <>A turma hoje tem crianças de {faixa}: o selo ao lado de cada nome diz se ela combina. </>}
           Regras: até {turma.capacidade} por turma; cada criança faz as atividades num só dia, no máximo uma
-          em D1 (1º tempo) e uma em D2 (2º tempo). O sistema avisa se algo não encaixar.
+          no 1º horário e uma no 2º. O sistema avisa se algo não encaixar.
         </p>
       </section>
 

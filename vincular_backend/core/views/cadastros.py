@@ -1,8 +1,8 @@
 """Usuários, crianças, salas, turmas, matrículas e realocações."""
 import mimetypes
 
-from django.db.models import Count, Exists, OuterRef, Q
-from django.http import FileResponse, Http404
+from django.db.models import Count, Exists, Max, Min, OuterRef, Q
+from django.http import FileResponse, Http404, HttpResponse
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.decorators import action
@@ -11,7 +11,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .. import duplicados
+from .. import duplicados, planilhas
 from ..models import Auditoria, Crianca, DiaTurma, Matricula, Presenca, Realocacao, Sala, Usuario
 from ..permissions import AdminEscreveDemaisLeem, EhAdministrador, eh_administrador
 from ..serializers import (
@@ -68,7 +68,7 @@ class CriancaViewSet(BaseViewSet):
     def list(self, request, *args, **kwargs):
         resposta = super().list(request, *args, **kwargs)
         if request.query_params.get("com_salas") in ("1", "true"):
-            # Ajuda a distinguir crianças de mesmo nome: as salas de cada uma ("Quarta · D1 · Judô").
+            # Ajuda a distinguir crianças de mesmo nome: as salas de cada uma ("Quarta · C1 · Judô").
             lista = resposta.data["results"] if isinstance(resposta.data, dict) else resposta.data
             salas = {item["id"]: [] for item in lista}
             matriculas = (
@@ -79,7 +79,7 @@ class CriancaViewSet(BaseViewSet):
             )
             for m in matriculas:
                 dia = NOMES_DIAS_CURTOS.get(m.turma.letra.dia_semana, m.turma.letra_id)
-                salas[m.crianca_id].append(f"{dia} · {m.turma.horario} · {m.turma.sala.nome}")
+                salas[m.crianca_id].append(f"{dia} · {m.turma.codigo} · {m.turma.sala.nome}")
             for item in lista:
                 item["salas"] = salas[item["id"]]
         return resposta
@@ -106,6 +106,14 @@ class CriancaViewSet(BaseViewSet):
         """Grupos de crianças ativas com o mesmo nome, com o que cada uma tem (salas, presenças...)."""
         grupos = duplicados.listar_duplicadas()
         return Response({"count": len(grupos), "results": grupos})
+
+    @action(detail=False, methods=["get"], permission_classes=[EhAdministrador], url_path="duplicadas/excel")
+    def duplicadas_excel(self, request):
+        """As possíveis duplicadas em planilha, para conferir fora do sistema."""
+        resposta = HttpResponse(duplicados.planilha_duplicadas(), content_type=planilhas.XLSX_MIME)
+        nome = f"possiveis_duplicadas_{timezone.localdate().isoformat()}.xlsx"
+        resposta["Content-Disposition"] = f'attachment; filename="{nome}"'
+        return resposta
 
     @action(detail=True, methods=["post"], permission_classes=[EhAdministrador])
     def juntar(self, request, pk=None):
@@ -206,7 +214,11 @@ class TurmaViewSet(BaseViewSet):
         return (
             turmas_do_usuario(self.request.user)
             .select_related("sala", "letra")
-            .annotate(ocupadas=Count("matriculas", filter=Q(matriculas__data_fim__isnull=True)))
+            .annotate(
+                ocupadas=Count("matriculas", filter=Q(matriculas__data_fim__isnull=True)),
+                nasc_mais_velho=Min("matriculas__crianca__data_nascimento", filter=Q(matriculas__data_fim__isnull=True)),
+                nasc_mais_novo=Max("matriculas__crianca__data_nascimento", filter=Q(matriculas__data_fim__isnull=True)),
+            )
         )
 
 

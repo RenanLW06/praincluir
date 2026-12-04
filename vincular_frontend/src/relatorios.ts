@@ -17,7 +17,7 @@ export interface Contagens {
 }
 
 export interface Relatorio {
-  filtro: { de: string; ate: string; sala: number | null; horario: string | null; agrupar: Agrupar };
+  filtro: { de: string; ate: string; sala: number | null; horario: string | null; agrupar: Agrupar; distrito: string | null };
   anterior: Contagens & { de: string; ate: string };
   totais: Contagens & {
     dias_com_aula: number;
@@ -28,12 +28,14 @@ export interface Relatorio {
   serie: (Contagens & { periodo: string })[];
   por_sala: (Contagens & { sala: number; nome: string })[];
   por_horario: (Contagens & { horario: string })[];
+  por_distrito: (Contagens & { distrito: string; nome: string; criancas: number })[]; // distrito "sem" = sem distrito
   por_dia_semana: (Contagens & { dia_semana: number })[];
   mapa_calor: (Contagens & { sala: number; dia_semana: number })[];
   criancas: (Contagens & { crianca: number; nome: string; codigo_v: string })[];
   criancas_em_risco: number;
   limite_risco: number;
   salas: { id: number; nome: string }[];
+  distritos: { valor: string; nome: string }[];
 }
 
 /** Ordem fixa de empilhamento e de legenda: nunca muda com o filtro. */

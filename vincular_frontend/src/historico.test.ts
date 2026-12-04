@@ -66,7 +66,8 @@ test("valores legíveis", () => {
   assert.equal(formatarValor("crianca_id", 4, { crianca_nome: "Bia" }), "Bia");
   assert.equal(formatarValor("profissional_id", 2, { usuarios: { 2: "Júlia" } }), "Júlia");
   assert.equal(formatarValor("turma_id", 7), "#7");
-  assert.equal(formatarValor("tempo", 2), "2º tempo");
+  assert.equal(formatarValor("tempo", 2), "2º horário");
+  assert.equal(formatarValor("horario", "D1"), "1º horário");
   assert.equal(formatarValor("foto", "criancas/abc.png"), "abc.png");
   assert.equal(formatarValor("codigo_rm", null), "—");
 });

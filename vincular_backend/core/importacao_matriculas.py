@@ -1,7 +1,7 @@
 """Importação das planilhas dos dias: crianças nas salas e turmas certas.
 
 Regras combinadas com a coordenação:
-- cada aba é uma sala e cada bloco é um tempo: D1 (13:30–15:30) é o 1º e D2 (15:30–17:30) o 2º.
+- cada aba é uma sala e cada bloco é um horário: D1 (13:30–15h) é o 1º e D2 (15:30–17h) o 2º (na tela, A1, A2...).
   Cada linha vira uma matrícula na turma sala + dia + D1/D2;
 - as planilhas são gravadas como estão: sem limite de vagas e sem as regras de mesmo dia /
   uma atividade por tempo (os casos fora da regra aparecem como avisos);
@@ -12,7 +12,7 @@ from collections import OrderedDict, defaultdict
 
 from django.db import connection
 
-from .models import Crianca, DiaTurma, Matricula, Sala, Turma
+from .models import Crianca, DiaTurma, Matricula, Sala, Turma, codigo_turma
 from .planilhas import TAMANHOS
 from .planilhas_matriculas import NOME_DO_DIA, _sem_acento, agrupar_salas
 
@@ -166,7 +166,8 @@ def planejar(planilhas, ano):
             if len(salas) > 1:
                 tempo = "1º" if horario == "D1" else "2º"
                 avisos.append({"onde": crianca.onde or "", "crianca": crianca.nome, "mensagem": (
-                    f"{len(salas)} salas no mesmo tempo ({NOME_DO_DIA[letra]}, {horario} = {tempo} tempo): "
+                    f"{len(salas)} salas no mesmo horário ({NOME_DO_DIA[letra]}, {codigo_turma(letra, horario)} = "
+                    f"{tempo} horário): "
                     + ", ".join(g["nome"] for g in salas) + ".")})
             for grupo in salas:
                 turma = turmas.get((grupo["sala_id"], letra, horario)) if grupo["sala_id"] else None

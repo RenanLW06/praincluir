@@ -7,7 +7,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 NOMES_DIAS = {1: "Segunda", 2: "Terça", 3: "Quarta", 4: "Quinta", 5: "Sexta", 6: "Sábado", 7: "Domingo"}
-NOMES_HORARIO = {"D1": "1º tempo (D1)", "D2": "2º tempo (D2)"}
+NOMES_HORARIO = {"D1": "1º horário (13:30–15h)", "D2": "2º horário (15:30–17h)"}
 CABECALHO_CONTAGENS = ["Presentes", "Atrasados", "Justificadas", "Faltas", "Registros", "Taxa de presença"]
 
 TITULO = Font(bold=True, size=14)
@@ -65,6 +65,7 @@ def gerar_excel(relatorio, busca, nome_sala=None):
         ("Período", f"{_data(filtro['de']):%d/%m/%Y} a {_data(filtro['ate']):%d/%m/%Y}"),
         ("Sala", nome_sala or "Todas as salas"),
         ("Horário", NOMES_HORARIO.get(filtro["horario"] or "", "Todos")),
+        ("Distrito", {None: "Todos", "sem": "Sem distrito"}.get(filtro.get("distrito"), filtro.get("distrito"))),
         ("Gerado em", dt.datetime.now().strftime("%d/%m/%Y %H:%M")),
         (None, None),
         ("Taxa de presença", None if totais["taxa"] is None else totais["taxa"] / 100),
@@ -100,6 +101,8 @@ def gerar_excel(relatorio, busca, nome_sala=None):
          [[s["nome"], *_contagens(s)] for s in relatorio["por_sala"]], FORMATOS)
     _aba(planilha, "Por horário", ["Horário", *CABECALHO_CONTAGENS],
          [[NOMES_HORARIO.get(h["horario"], h["horario"]), *_contagens(h)] for h in relatorio["por_horario"]], FORMATOS)
+    _aba(planilha, "Por distrito", ["Distrito", "Crianças", *CABECALHO_CONTAGENS],
+         [[d["nome"], d["criancas"], *_contagens(d)] for d in relatorio["por_distrito"]], FORMATOS)
     _aba(planilha, "Por dia da semana", ["Dia", *CABECALHO_CONTAGENS],
          [[NOMES_DIAS.get(d["dia_semana"]), *_contagens(d)] for d in relatorio["por_dia_semana"]], FORMATOS)
     nomes_salas = {s["sala"]: s["nome"] for s in relatorio["por_sala"]}

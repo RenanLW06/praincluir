@@ -68,12 +68,32 @@ def _serie(consulta, de, ate, agrupar):
     return serie
 
 
-def relatorio_de_presencas(de, ate, sala_id=None, horario=None, agrupar="dia"):
+SEM_DISTRITO = "sem"  # valor do filtro para crianças sem distrito no cadastro
+
+
+def _q_distrito(distrito, prefixo="crianca__"):
+    if distrito == SEM_DISTRITO:
+        return Q(**{f"{prefixo}distrito__isnull": True}) | Q(**{f"{prefixo}distrito": ""})
+    return Q(**{f"{prefixo}distrito": distrito})
+
+
+def distritos_existentes():
+    """Distritos do cadastro (para o filtro), na ordem D1, D2... e os outros nomes; sem distrito por último."""
+    nomes = {(d or "").strip() for d in Crianca.objects.values_list("distrito", flat=True).distinct()}
+    lista = [{"valor": n, "nome": n} for n in sorted((n for n in nomes if n), key=str.casefold)]
+    if "" in nomes:
+        lista.append({"valor": SEM_DISTRITO, "nome": "Sem distrito"})
+    return lista
+
+
+def relatorio_de_presencas(de, ate, sala_id=None, horario=None, agrupar="dia", distrito=None):
     filtro = Q(data__gte=de, data__lte=ate)
     if sala_id:
         filtro &= Q(turma__sala_id=sala_id)
     if horario:
         filtro &= Q(turma__horario=horario)
+    if distrito:
+        filtro &= _q_distrito(distrito)
     consulta = Presenca.objects.filter(filtro)
 
     # Período anterior de mesmo tamanho, para as variações dos indicadores.
@@ -85,6 +105,8 @@ def relatorio_de_presencas(de, ate, sala_id=None, horario=None, agrupar="dia"):
         filtro_anterior &= Q(turma__sala_id=sala_id)
     if horario:
         filtro_anterior &= Q(turma__horario=horario)
+    if distrito:
+        filtro_anterior &= _q_distrito(distrito)
 
     totais = _fechar(consulta.aggregate(**_contagens()))
     anterior = _fechar(Presenca.objects.filter(filtro_anterior).aggregate(**_contagens()))
@@ -99,6 +121,8 @@ def relatorio_de_presencas(de, ate, sala_id=None, horario=None, agrupar="dia"):
         matriculas = matriculas.filter(turma__sala_id=sala_id)
     if horario:
         matriculas = matriculas.filter(turma__horario=horario)
+    if distrito:
+        matriculas = matriculas.filter(_q_distrito(distrito))
     totais["criancas_matriculadas"] = matriculas.values("crianca_id").distinct().count()
 
     por_sala = [
@@ -111,6 +135,20 @@ def relatorio_de_presencas(de, ate, sala_id=None, horario=None, agrupar="dia"):
         _fechar({"horario": l["turma__horario"], **{k: l[k] for k in (*SITUACOES, "registros")}})
         for l in consulta.values("turma__horario").annotate(**_contagens()).order_by("turma__horario")
     ]
+
+    # Por distrito (do cadastro da criança): quantas crianças vieram e a frequência de cada distrito.
+    por_distrito = []
+    for l in consulta.values("crianca__distrito").annotate(**_contagens(), criancas=Count("crianca_id", distinct=True)):
+        nome = (l["crianca__distrito"] or "").strip()
+        linha = {"distrito": nome or SEM_DISTRITO, "nome": nome or "Sem distrito", "criancas": l["criancas"],
+                 **{k: l[k] for k in (*SITUACOES, "registros")}}
+        existente = next((d for d in por_distrito if d["distrito"] == linha["distrito"]), None)
+        if existente:  # "" e NULL juntos em "Sem distrito"
+            for k in (*SITUACOES, "registros", "criancas"):
+                existente[k] += linha[k]
+        else:
+            por_distrito.append(linha)
+    por_distrito = [_fechar(d) for d in sorted(por_distrito, key=lambda d: (d["distrito"] == SEM_DISTRITO, d["nome"].casefold()))]
 
     por_dia_semana = [
         _fechar({"dia_semana": l["dia"], **{k: l[k] for k in (*SITUACOES, "registros")}})
@@ -133,18 +171,20 @@ def relatorio_de_presencas(de, ate, sala_id=None, horario=None, agrupar="dia"):
 
     return {
         "filtro": {"de": de.isoformat(), "ate": ate.isoformat(), "sala": sala_id, "horario": horario,
-                   "agrupar": agrupar},
+                   "agrupar": agrupar, "distrito": distrito},
         "anterior": {"de": anterior_de.isoformat(), "ate": anterior_ate.isoformat(), **anterior},
         "totais": totais,
         "serie": _serie(consulta, de, ate, agrupar),
         "por_sala": por_sala,
         "por_horario": por_horario,
+        "por_distrito": por_distrito,
         "por_dia_semana": por_dia_semana,
         "mapa_calor": mapa_calor,
         "criancas": criancas[:20],
         "criancas_em_risco": len(em_risco),
         "limite_risco": LIMITE_RISCO,
         "salas": list(Sala.objects.filter(ativa=True).order_by("nome").values("id", "nome")),
+        "distritos": distritos_existentes(),
     }
 
 
@@ -153,7 +193,7 @@ JANELA_BUSCA_ATIVA = 120  # dias olhados para trás
 NOMES_DIAS = {1: "Seg", 2: "Ter", 3: "Qua", 4: "Qui", 5: "Sex", 6: "Sáb", 7: "Dom"}
 
 
-def busca_ativa(minimo=3, sala_id=None, horario=None, hoje=None):
+def busca_ativa(minimo=3, sala_id=None, horario=None, hoje=None, distrito=None):
     """Crianças ativas cujas últimas `minimo` aulas (ou mais) foram faltas sem justificativa,
     seguidas: é quem a coordenação precisa procurar (ligar para a família).
 
@@ -166,6 +206,8 @@ def busca_ativa(minimo=3, sala_id=None, horario=None, hoje=None):
         filtro &= Q(turma__sala_id=sala_id)
     if horario:
         filtro &= Q(turma__horario=horario)
+    if distrito:
+        filtro &= _q_distrito(distrito)
     registros = (Presenca.objects.filter(filtro)
                  .order_by("crianca_id", "-data", "-turma__horario")
                  .values_list("crianca_id", "data", "situacao"))
@@ -196,7 +238,7 @@ def busca_ativa(minimo=3, sala_id=None, horario=None, hoje=None):
               .select_related("turma__sala", "turma__letra")
               .order_by("turma__letra__dia_semana", "turma__horario")):
         salas.setdefault(m.crianca_id, []).append(
-            f"{NOMES_DIAS.get(m.turma.letra.dia_semana, '?')} · {m.turma.horario} · {m.turma.sala.nome}")
+            f"{NOMES_DIAS.get(m.turma.letra.dia_semana, '?')} · {m.turma.codigo} · {m.turma.sala.nome}")
     criancas = []
     for c in Crianca.objects.filter(pk__in=alvo).only("nome", "codigo_v", "responsavel", "telefone"):
         s = alvo[c.pk]

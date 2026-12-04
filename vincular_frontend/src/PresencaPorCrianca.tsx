@@ -2,13 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 
 import { api, ErroApi, lerSessao, textoDoErro } from "./api.ts";
-import { dataValida, formatarData, hojeISO, nomeDoDia } from "./calendario.ts";
+import { codigoTurma, dataValida, formatarData, hojeISO, nomeDoDia, nomeDoHorario } from "./calendario.ts";
 import { aplicarNaTela, enfileirar, enviarFila, pendentesDe } from "./filaOffline.ts";
 import type { ResultadoEnvio } from "./filaOffline.ts";
 import { codigoVLido } from "./codigoV.ts";
 import { Iniciais } from "./FormCrianca.tsx";
 import { agruparPorMes, aulaVizinha, COR_SITUACAO, dataSugerida, diasComAula, ROTULO_SITUACAO } from "./presencaCrianca.ts";
-import { COLUNAS_GRADE } from "./salas.ts";
 import { Aviso, Modal } from "./ui.tsx";
 import type { AulaDaCrianca, Crianca, PresencasDaCrianca, Situacao, TurmaDaCrianca } from "./tipos.ts";
 
@@ -22,13 +21,8 @@ const BOTOES: { valor: Situacao; rotulo: string; ativo: string }[] = [
   { valor: "ausente_justificada", rotulo: "Justificada", ativo: "border-blue-600 bg-blue-600 text-white" },
 ];
 
-function rotuloHorario(horario: string): string {
-  const c = COLUNAS_GRADE.find((x) => x.horario === horario);
-  return c ? `${c.rotulo} (${c.horas})` : horario;
-}
-
 function rotuloTurma(t: TurmaDaCrianca): string {
-  return `${DIAS_CURTOS[t.dia_semana] ?? t.letra} · ${t.horario} · ${t.sala}`;
+  return `${DIAS_CURTOS[t.dia_semana] ?? t.letra} · ${codigoTurma(t.letra, t.horario)} · ${t.sala}`;
 }
 
 // ---------------------------------------------------------------- leitura do crachá pela câmera
@@ -284,7 +278,7 @@ function CartaoAula({ aula, salvando, aoMarcar }: {
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-lg font-extrabold text-stone-900">{aula.sala}</p>
-          <p className="text-sm text-stone-500">{rotuloHorario(aula.horario)} · turma {aula.letra}</p>
+          <p className="text-sm text-stone-500">Turma {codigoTurma(aula.letra, aula.horario)} · {nomeDoHorario(aula.horario)}</p>
         </div>
         <div className="flex items-center gap-2">
           {aula.realocada && (
@@ -586,7 +580,7 @@ export default function PresencaPorCrianca() {
                   {dados.turmas.map((t) => (
                     <li key={t.turma} className="rounded-xl border border-laranja-200 bg-laranja-50 px-3 py-1.5 text-sm">
                       <span className="font-bold text-laranja-700">{DIAS_CURTOS[t.dia_semana]}</span>
-                      <span className="text-stone-600"> · {t.horario} · </span>
+                      <span className="text-stone-600"> · {codigoTurma(t.letra, t.horario)} · </span>
                       <span className="font-semibold text-stone-800">{t.sala}</span>
                     </li>
                   ))}
@@ -653,7 +647,7 @@ export default function PresencaPorCrianca() {
                       className="flex w-full items-center justify-center gap-2 rounded-2xl bg-green-600 px-4 py-4 text-lg font-extrabold text-white shadow-sm transition hover:bg-green-700 disabled:opacity-60"
                     >
                       ✓ Presente em todas as aulas {data === hojeISO() ? "de hoje" : "deste dia"}
-                      <span className="text-sm font-semibold text-white/80">({dados.aulas.map((a) => a.horario).join(" e ")})</span>
+                      <span className="text-sm font-semibold text-white/80">({dados.aulas.map((a) => codigoTurma(a.letra, a.horario)).join(" e ")})</span>
                     </button>
                   )}
                   <ul className="space-y-3">

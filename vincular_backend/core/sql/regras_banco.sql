@@ -72,7 +72,7 @@ CREATE TRIGGER trg_crianca_gerar_codigo_v
 
 -- ---------------------------------------------------------------------
 -- Matrícula: capacidade, mesmo dia e uma atividade por tempo.
--- D1 (13:30–15:30) é o 1º tempo e D2 (15:30–17:30) o 2º: a criança faz até duas
+-- D1 é o 1º horário (13:30–15h) e D2 o 2º (15:30–17h); na tela, A1, A2... (letra do dia + horário). A criança faz até duas
 -- atividades por dia, uma em cada tempo, sempre no mesmo dia da semana.
 -- Realocação NÃO passa por aqui (pode exceder a capacidade).
 -- ---------------------------------------------------------------------
@@ -120,7 +120,7 @@ BEGIN
           AND x.letra = t.letra
           AND x.horario = t.horario
     ) THEN
-        RAISE EXCEPTION 'A criança já tem uma atividade neste tempo (%); são até duas atividades por dia, uma em D1 e outra em D2.', t.horario;
+        RAISE EXCEPTION 'A criança já tem uma atividade neste horário (%); são até duas atividades por dia, uma no 1º e outra no 2º horário.', t.letra || right(t.horario, 1);
     END IF;
 
     RETURN NEW;

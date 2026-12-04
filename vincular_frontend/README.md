@@ -30,7 +30,7 @@ Se o PowerShell reclamar de "execução de scripts desabilitada" ao rodar o `npm
 |---|---|---|
 | Visão geral | Administrador | Total de crianças, salas ativas, turmas, presenças de hoje, acesso rápido e atividade recente (vem da auditoria) |
 | Presença | Administrador | Presença pela criança, na entrada: busca pelo nome, salas, aulas do dia e frequência |
-| Relatórios | Administrador | Painel de presenças por dia, semana ou mês; geral, por sala e por horário (D1/D2), com gráficos, mapa de calor, crianças que mais faltaram e **busca ativa** (quem faltou 3, 4 ou 5+ aulas seguidas, com botões de ligar e WhatsApp). **Baixar Excel** leva tudo numa planilha; **Imprimir / PDF** sai sem menu e no tema claro |
+| Relatórios | Administrador | Painel de presenças por dia, semana ou mês; geral, por sala, por horário e **por distrito** (quebra e filtro), com gráficos, mapa de calor, crianças que mais faltaram e **busca ativa** (quem faltou 3, 4 ou 5+ aulas seguidas, com botões de ligar e WhatsApp). **Baixar Excel** leva tudo numa planilha; **Imprimir / PDF** sai sem menu e no tema claro |
 | Registros das crianças | Administrador e monitor | Botão **Registros** na lista de crianças: ocorridos e evoluções em linha do tempo |
 | Diário das salas | Administrador e monitor | Uma página por dia contando como foi a sala (também na tela de Salas, aba **Diário da sala**) |
 | Crianças | Administrador (edita) e monitor (só consulta as crianças das suas turmas, sem telefone) | Lista, busca, filtros, cadastro, edição com foto, desligar/reativar e exportação |
@@ -59,7 +59,7 @@ As cores ficam em `src/index.css` (bloco `@theme`): `marca-*` (vermelho), `fundo
   distrito e foto (JPG, PNG ou WEBP, até 5 MB). O **Código V** aparece bloqueado (é permanente). Só o que mudou é enviado.
 - **Pendências do cadastro** (administrador): possíveis **duplicadas** (mesmo nome) abrem uma janela que compara os
   cadastros lado a lado; escolha qual fica e clique em **Juntar** (tudo da outra passa para ela) ou **São pessoas
-  diferentes**. **Ativas sem sala** aplica o filtro dessas crianças.
+  diferentes**. **Exportar planilha** baixa todas as possíveis duplicadas. **Ativas sem sala** aplica o filtro dessas crianças.
 - **Crachás com QR**: escolha a sala e imprima (8 por folha A4). O QR tem o Código V.
 - No cadastro, o **Código V** pode ficar em branco: o sistema gera o próximo (V0001, V0002...) e o aviso mostra qual foi.
 - **Desligar / reativar**: a criança desligada sai das chamadas, mas nada é apagado.
@@ -67,20 +67,24 @@ As cores ficam em `src/index.css` (bloco `@theme`): `marca-*` (vermelho), `fundo
 
 ## Salas e turmas
 
+- A turma aparece pela sigla: letra do dia + horário (segunda 1º horário = **A1**, quarta 2º = **C2**).
+  Horários: 1º 13:30–15h e 2º 15:30–17h.
+- Cada turma mostra a **faixa de idade** das crianças matriculadas (ex.: "A1 · 6–10 anos"). Ao matricular, cada criança da
+  busca ganha um selo: **mesma faixa de idade**, **1 ano de diferença** ou **fora da faixa**.
 - No topo, **busca** por sala ou monitor (sem precisar de acento), filtro (com vagas, com turma lotada, sem turmas,
   sem monitor) e **Inativas**. **+ Nova sala** cria uma sala.
-- **Visão geral**: todas as salas numa tabela só, uma linha por sala e uma coluna por dia (A–E) e D1/D2, com a
+- **Visão geral**: todas as salas numa tabela só, uma linha por sala e uma coluna por turma (A1, A2 ... E1, E2), com a
   ocupação de cada turma. O cabeçalho e o nome da sala ficam fixos ao rolar. Clicar num número abre a turma; no nome,
   abre a grade da sala; o **+** de uma célula vazia cria a turma (capacidade 6).
 - **Por sala**: lista compacta das salas ao lado (rola sozinha; no celular vira uma lista suspensa), setas ‹ › para
   passar de uma sala para outra e a **grade da semana** da sala: segunda (turma A) a sexta (turma E) por
-  D1 (1º tempo, 13:30–15:30) e D2 (2º tempo, 15:30–17:30). **Editar sala** troca nome, monitor ou desativa.
+  1º horário (13:30–15h) e 2º horário (15:30–17h). **Editar sala** troca nome, monitor ou desativa.
 - A visão escolhida fica lembrada no navegador.
 - As cores mostram a ocupação: cinza (vazia), amarelo (com vagas), laranja (última vaga), vermelho (lotada).
 - Clicar numa turma abre o painel: crianças matriculadas, **Matricular** (busca por nome ou Código V), **Encerrar**
   (a matrícula termina hoje; o histórico fica) ou **Desfazer** (matrícula feita hoje por engano), capacidade e,
   se estiver vazia, excluir a turma.
-- As regras de matrícula (lotação, mesmo dia, uma atividade em D1 e uma em D2) são do banco:
+- As regras de matrícula (lotação, mesmo dia, uma atividade em cada horário) são do banco:
   quando algo não encaixa, a mensagem aparece no painel.
 
 ## Monitores
@@ -126,7 +130,7 @@ com o ano das turmas e a data a partir da qual as matrículas valem.
    as salas (novas e quais nomes de aba foram juntados), as crianças que serão cadastradas e os avisos.
 2. **Confirmar matrículas** cria as salas, as crianças, as turmas e as matrículas.
 
-O bloco D1 é o 1º tempo e o D2 o 2º: cada sala + dia + D vira uma turma. Não há limite de vagas nessa
+O bloco D1 é o 1º horário e o D2 o 2º: cada sala + dia + horário vira uma turma (A1, A2...). Não há limite de vagas nessa
 importação, e o que foge das regras (mais de um dia, duas salas no mesmo D) entra como está e aparece nos avisos.
 
 ## Registros das crianças e diário das salas
@@ -144,7 +148,7 @@ importação, e o que foge das regras (mais de um dia, duas salas no mesmo D) en
 A presença é feita **só pelo administrador**, criança por criança, **na entrada**. O monitor não tem essa tela:
 ele só vê as crianças das salas dele.
 
-- Digite o **nome** ou o **Código V** na busca. Cada resultado mostra as salas da criança ("Quarta · D1 · Judô"),
+- Digite o **nome** ou o **Código V** na busca. Cada resultado mostra as salas da criança ("Quarta · C1 · Judô"),
   o que ajuda quando há nomes repetidos. Se só uma criança aparecer, Enter já escolhe.
 - **Crachá**: um leitor de código USB/Bluetooth (que "digita" o código e aperta Enter) ou o Código V digitado + Enter
   abre a criança direto. Em Chrome/Edge (Android e computador), o botão **📷 Ler crachá** usa a câmera (precisa de https).
@@ -152,7 +156,7 @@ ele só vê as crianças das salas dele.
   conexão volta (ou em **Tentar enviar agora**). Não feche a aba antes do aviso sumir. Procurar crianças novas precisa de internet.
 - Aparecem as **salas** da criança, as **aulas do dia** e a **frequência** do ano (porcentagem, presenças, faltas,
   justificadas e o histórico por mês).
-- **Presente em todas as aulas de hoje** marca D1 e D2 de uma vez; o cursor volta para a busca, pronto para a próxima criança.
+- **Presente em todas as aulas de hoje** marca as duas aulas do dia (ex.: A1 e A2) de uma vez; o cursor volta para a busca, pronto para a próxima criança.
 - Cada aula também pode ser marcada sozinha: **Presente**, **Atrasado** e **Faltou** gravam na hora; **Justificada** pede o motivo. Presente, atrasado e justificada contam como presença.
 - A tela abre em hoje, se a criança tem aula; senão, na última aula (ou na próxima, se a matrícula ainda não tinha começado).
   As setas ‹ › pulam direto para a aula anterior ou a próxima; clicar numa linha do histórico abre aquele dia para corrigir.
@@ -195,7 +199,7 @@ salvos sem DDD no WhatsApp da busca ativa.
 | `src/ui.tsx` | Peças comuns: aviso e janela (modal) |
 | `src/TelaHistorico.tsx`, `src/historico.ts` | Histórico: filtros, agrupamento por dia e "antes e depois" |
 | `src/tema.ts` | Tema claro/escuro (escolha salva e preferência do sistema) |
-| `src/calendario.ts` | Dias da semana, horários D1/D2 e turmas de cada dia |
+| `src/calendario.ts` | Dias da semana, horários, sigla da turma (A1...) e turmas de cada dia |
 | `src/presencaCrianca.ts` | Datas de aula da criança e histórico por mês |
 | `src/TelaRelatorios.tsx`, `src/Graficos.tsx`, `src/relatorios.ts` | Painel de relatórios: filtros, indicadores e gráficos em SVG (cores em `index.css`, `--serie-*` e `--seq-*`, testadas para daltonismo e tema escuro) |
 | `src/erros.ts` | Converte erros do backend em frases |

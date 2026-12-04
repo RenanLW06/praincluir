@@ -136,7 +136,8 @@ const OCULTOS = new Set(["id", "criado_em", "atualizado_em", "registrado_em", "c
 const VALORES: Record<string, Record<string, string>> = {
   situacao: { presente: "Presente", atrasado: "Atrasado", ausente: "Ausente", ausente_justificada: "Ausente justificada" },
   perfil: { administrador: "Administrador", monitor: "Monitor" },
-  tempo: { 1: "1º tempo", 2: "2º tempo" },
+  tempo: { 1: "1º horário", 2: "2º horário" },
+  horario: { D1: "1º horário", D2: "2º horário" },
 };
 
 export interface Diferenca {

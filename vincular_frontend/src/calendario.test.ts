@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  dataValida, diaDaSemanaISO, formatarData, horarioDaTurma, nomeDoDia, rotuloTurma, somarDias, turmasDoDia,
+  codigoTurma, dataValida, diaDaSemanaISO, formatarData, horarioDaTurma, nomeDoDia, nomeDoHorario, rotuloTurma, somarDias, turmasDoDia,
 } from "./calendario.ts";
 import type { DiaTurma, Turma } from "./tipos.ts";
 
@@ -36,10 +36,13 @@ test("formatar e validar datas", () => {
   assert.equal(dataValida("2026-12-07"), true);
 });
 
-test("D1 é o 1º tempo e D2 o 2º", () => {
-  assert.equal(horarioDaTurma({ horario: "D1" }), "13:30–15:30");
-  assert.equal(horarioDaTurma({ horario: "D2" }), "15:30–17:30");
-  assert.equal(rotuloTurma(turma(1, "Judô", "A", "D2")), "D2 · 2º tempo (15:30–17:30) · Judô");
+test("D1 é o 1º horário e D2 o 2º; a turma vira letra do dia + horário", () => {
+  assert.equal(horarioDaTurma({ horario: "D1" }), "13:30–15h");
+  assert.equal(horarioDaTurma({ horario: "D2" }), "15:30–17h");
+  assert.equal(rotuloTurma(turma(1, "Judô", "A", "D2")), "A2 · 2º horário (15:30–17h) · Judô");
+  assert.equal(codigoTurma("A", "D1"), "A1"); // segunda, 1º horário
+  assert.equal(codigoTurma("C", "D2"), "C2"); // quarta, 2º horário
+  assert.equal(nomeDoHorario("D1"), "1º horário (13:30–15h)");
 });
 
 test("turmas do dia: só as da letra daquele dia, em ordem de horário e sala", () => {
