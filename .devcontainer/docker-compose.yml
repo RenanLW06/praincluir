@@ -1,0 +1,28 @@
+# Ambiente do Codespaces: o container de trabalho (app) + o PostgreSQL (db).
+services:
+  app:
+    image: mcr.microsoft.com/devcontainers/python:1-3.13-bookworm
+    command: sleep infinity
+    volumes:
+      - ../..:/workspaces:cached
+    environment:
+      DJANGO_DEBUG: "1"
+      DB_HOST: db
+      DB_PORT: "5432"
+      # O Vite só aceita os endereços conhecidos; o Codespaces usa *.app.github.dev.
+      __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS: ".app.github.dev"
+    depends_on:
+      - db
+
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: vincular
+      POSTGRES_USER: vincular
+      POSTGRES_PASSWORD: vincular
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:
