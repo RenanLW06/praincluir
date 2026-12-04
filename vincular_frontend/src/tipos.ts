@@ -202,6 +202,7 @@ export interface ResultadoMatriculas {
   }[];
   salas: { nome: string; nova: boolean; variantes: string[]; criancas: number }[];
   matriculas_novas: number;
+  matriculas_desfeitas: { crianca: string; codigo_v: string; turma: string; onde: string }[];
   ja_existiam: number;
   criancas: number;
   turmas_novas: number;

@@ -119,10 +119,12 @@ export default function ImportacaoMatriculas() {
     const partes = [`Matricular ${previa.criancas} criança(s) nas salas e turmas de ${previa.ano}?`];
     if (previa.criancas_novas.length > 0) partes.push(`${previa.criancas_novas.length} criança(s) serão cadastradas.`);
     if (previa.salas_novas > 0) partes.push(`${previa.salas_novas} sala(s) serão criadas.`);
+    if (previa.matriculas_desfeitas.length > 0)
+      partes.push(`${previa.matriculas_desfeitas.length} matrícula(s) feitas pelo Código V errado serão desfeitas.`);
     if (window.confirm(partes.join(" "))) void enviar(true);
   }
 
-  const nadaAGravar = previa !== null && previa.matriculas_novas === 0;
+  const nadaAGravar = previa !== null && previa.matriculas_novas === 0 && previa.matriculas_desfeitas.length === 0;
 
   if (concluido) {
     return (
@@ -388,6 +390,24 @@ export default function ImportacaoMatriculas() {
             </Secao>
           )}
 
+          {previa.matriculas_desfeitas.length > 0 && (
+            <Secao titulo="Matrículas que serão desfeitas" total={previa.matriculas_desfeitas.length}>
+              <p className="border-b border-borda px-4 py-2 text-sm text-stone-600">
+                A planilha tem o Código V destas crianças na linha de outra criança. Uma importação anterior
+                matriculou a criança errada; a matrícula sai e a criança certa entra no lugar.
+              </p>
+              <ul className="max-h-72 divide-y divide-stone-100 overflow-y-auto">
+                {previa.matriculas_desfeitas.map((m) => (
+                  <li key={`${m.codigo_v}-${m.turma}`} className="flex flex-wrap items-baseline gap-x-2 px-4 py-2 text-sm">
+                    <span className="font-medium">{m.crianca}</span>
+                    <span className="text-xs text-stone-500">Código V {m.codigo_v} · sai de {m.turma}</span>
+                    <span className="text-xs text-stone-400">{m.onde}</span>
+                  </li>
+                ))}
+              </ul>
+            </Secao>
+          )}
+
           {previa.criancas_novas.length > 0 && (
             <Secao titulo="Crianças que não estão no cadastro" total={previa.criancas_novas.length}>
               <p className="border-b border-borda px-4 py-2 text-sm text-stone-600">
@@ -414,6 +434,7 @@ export default function ImportacaoMatriculas() {
           <div className="sticky bottom-3 flex flex-col gap-2 rounded-2xl border border-borda bg-white/95 px-4 py-3 shadow-md backdrop-blur sm:flex-row sm:items-center sm:justify-end">
             <p className="text-sm text-stone-500 sm:mr-auto">
               Turmas de {previa.ano}, a partir de {formatarDataBR(previa.inicio)} · {previa.matriculas_novas} matrícula(s)
+              {previa.matriculas_desfeitas.length > 0 && ` · ${previa.matriculas_desfeitas.length} desfeita(s)`}
             </p>
             <button
               type="button"

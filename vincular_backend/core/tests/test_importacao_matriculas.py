@@ -6,7 +6,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from openpyxl import Workbook
 
 from core import planilhas_matriculas as pm
-from core.models import Crianca, Matricula, Sala, Turma
+from core.models import Crianca, Matricula, Presenca, Sala, Turma
 
 from .test_api_regras import BaseApi
 
@@ -189,3 +189,73 @@ class ImportacaoMatriculasTests(BaseApi):
         resposta = self.monitor_api.post(
             "/api/importacao/matriculas/", {"arquivos": [SimpleUploadedFile("a.xlsx", conteudo)]}, format="multipart")
         self.assertEqual(resposta.status_code, 403)
+
+
+class CodigoDeOutraCriancaTests(BaseApi):
+    """A planilha traz o Código V de uma criança e o nome de outra (código copiado errado)."""
+
+    enviar = ImportacaoMatriculasTests.enviar
+
+    def setUp(self):
+        super().setUp()
+        self.dona = Crianca.objects.create(nome="IURY BALBINO", codigo_v="V1028", data_nascimento=dt.date(2018, 5, 5))
+        self.certa = Crianca.objects.create(nome="YEGO RAMOS", codigo_v="V1241", data_nascimento=dt.date(2019, 1, 1))
+
+    def planilha(self, nome="Yego Ramos", codigo="V1028"):
+        return {"quinta.xlsx": planilha_do_dia({"GASTRONOMIA TAMYLLA": ("GASTRONOMIA TAMYLLA (D)", {
+            "D1": [(codigo, nome)]})})}
+
+    def test_vale_o_nome_quando_ele_esta_no_cadastro(self):
+        corpo = self.enviar(self.planilha(), confirmar=True).json()
+        self.assertEqual(list(Matricula.objects.values_list("crianca", flat=True)), [self.certa.pk])
+        mensagens = " ".join(a["mensagem"] for a in corpo["avisos"])
+        self.assertIn("O Código V V1028 é de IURY BALBINO, mas a linha é de YEGO RAMOS", mensagens)
+
+    def test_desfaz_a_matricula_que_a_importacao_antiga_fez_na_dona_do_codigo(self):
+        sala = Sala.objects.create(nome="Gastronomia Tamylla")
+        errada = self.matricular(self.dona, self.turma(sala, "D", "D1"))
+        previa = self.enviar(self.planilha()).json()
+        self.assertEqual([m["crianca"] for m in previa["matriculas_desfeitas"]], ["IURY BALBINO"])
+        self.assertTrue(Matricula.objects.filter(pk=errada.pk).exists())  # prévia não grava
+
+        corpo = self.enviar(self.planilha(), confirmar=True).json()
+        self.assertTrue(corpo["aplicado"])
+        self.assertFalse(Matricula.objects.filter(pk=errada.pk).exists())
+        self.assertEqual(list(Matricula.objects.values_list("crianca", flat=True)), [self.certa.pk])
+
+        de_novo = self.enviar(self.planilha(), confirmar=True).json()
+        self.assertEqual((de_novo["matriculas_desfeitas"], de_novo["aplicado"]), ([], False))
+
+    def test_com_presenca_a_matricula_antiga_fica_e_vira_aviso(self):
+        turma = self.turma(Sala.objects.create(nome="Gastronomia Tamylla"), "D", "D1")
+        errada = self.matricular(self.dona, turma)
+        Presenca.objects.create(crianca=self.dona, turma=turma, data=dt.date(2026, 11, 5),
+                                situacao="presente", registrado_por=self.admin)
+        corpo = self.enviar(self.planilha(), confirmar=True).json()
+        self.assertTrue(Matricula.objects.filter(pk=errada.pk, data_fim__isnull=True).exists())
+        self.assertEqual(corpo["matriculas_desfeitas"], [])
+        self.assertIn("já tem presença registrada", " ".join(a["mensagem"] for a in corpo["avisos"]))
+
+    def test_dona_do_codigo_tambem_na_turma_por_outra_linha_fica(self):
+        turma = self.turma(Sala.objects.create(nome="Gastronomia Tamylla"), "D", "D1")
+        self.matricular(self.dona, turma)
+        arquivos = {"quinta.xlsx": planilha_do_dia({"GASTRONOMIA TAMYLLA": ("GASTRONOMIA TAMYLLA (D)", {
+            "D1": [("V1028", "Yego Ramos"), ("V1028", "Iury Balbino")]})})}
+        corpo = self.enviar(arquivos, confirmar=True).json()
+        self.assertEqual(corpo["matriculas_desfeitas"], [])
+        self.assertEqual(set(Matricula.objects.values_list("crianca", flat=True)), {self.dona.pk, self.certa.pk})
+
+    def test_nome_fora_do_cadastro_e_outra_data_vira_crianca_nova(self):
+        corpo = self.enviar(self.planilha(nome="MARIA HELOISA"), confirmar=True).json()
+        nova = Crianca.objects.get(nome="MARIA HELOISA")
+        self.assertNotEqual(nova.codigo_v, "V1028")
+        self.assertEqual(list(Matricula.objects.values_list("crianca", flat=True)), [nova.pk])
+        self.assertIn("cadastrei MARIA HELOISA como criança nova", " ".join(a["mensagem"] for a in corpo["avisos"]))
+
+    def test_mesma_data_de_nascimento_fica_com_a_dona_do_codigo(self):
+        # Ex.: cadastro com nome provisório ("ARGUS") e a planilha com o nome completo.
+        self.dona.data_nascimento = dt.date(2019, 1, 1)
+        self.dona.save()
+        self.enviar(self.planilha(nome="RAVI SAMUEL"), confirmar=True)
+        self.assertEqual(list(Matricula.objects.values_list("crianca", flat=True)), [self.dona.pk])
+        self.assertFalse(Crianca.objects.filter(nome="RAVI SAMUEL").exists())
