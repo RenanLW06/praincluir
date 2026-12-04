@@ -199,9 +199,10 @@ class ImportacaoMatriculasView(ContextoAuditoriaMixin, APIView):
         plano = importacao_matriculas.planejar(lidas, ano)
         resumo = importacao_matriculas.resumir(plano, lidas)
         confirmar = request.query_params.get("confirmar") in ("1", "true", "sim")
-        if confirmar and plano["plano"]:
+        tem_mudanca = bool(plano["plano"] or plano["desfazer"])
+        if confirmar and tem_mudanca:
             resumo["criancas_novas"] = importacao_matriculas.gravar(plano, ano, inicio)
-        aplicado = confirmar and bool(plano["plano"])
+        aplicado = confirmar and tem_mudanca
         return Response({
             **resumo,
             "ano": ano,
@@ -209,7 +210,7 @@ class ImportacaoMatriculasView(ContextoAuditoriaMixin, APIView):
             "aplicado": aplicado,
             "mensagem": (
                 "Matrículas gravadas." if aplicado
-                else "Nada novo para gravar." if not plano["plano"]
+                else "Nada novo para gravar." if not tem_mudanca
                 else "Prévia: nada foi gravado. Envie com ?confirmar=1 para aplicar."
             ),
         })

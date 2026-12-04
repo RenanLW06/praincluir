@@ -6,13 +6,15 @@ Regras combinadas com a coordenação:
 - as planilhas são gravadas como estão: sem limite de vagas e sem as regras de mesmo dia /
   uma atividade por tempo (os casos fora da regra aparecem como avisos);
 - abas "Sem grupo" e abas sem crianças são ignoradas;
-- a criança é achada pelo Código V; sem ele, pelo nome. Quem não está no cadastro é cadastrado.
+- a criança é achada pelo Código V; sem ele, pelo nome. Quem não está no cadastro é cadastrado;
+- se o Código V é de outra criança (nome diferente), vale o nome: a do nome, ou uma nova quando a data de
+  nascimento também é outra. Matrículas que importações antigas fizeram na dona do código são desfeitas.
 """
 from collections import OrderedDict, defaultdict
 
 from django.db import connection
 
-from .models import Crianca, DiaTurma, Matricula, Sala, Turma, codigo_turma
+from .models import Crianca, DiaTurma, Matricula, Presenca, Sala, Turma, codigo_turma
 from .planilhas import TAMANHOS
 from .planilhas_matriculas import NOME_DO_DIA, _sem_acento, agrupar_salas
 
@@ -29,6 +31,14 @@ def _nomes_parecidos(a, b):
     if not pa or not pb:
         return True
     return len(pa & pb) >= max(1, min(len(pa), len(pb)) // 2)
+
+
+def _pelo_nome(por_nome, linha, sem):
+    """Crianças do cadastro com o nome da linha (desempata pela data de nascimento)."""
+    candidatos = [c for c in por_nome.get(_chave_nome(linha["nome"]), []) if c.pk != sem.pk]
+    if len(candidatos) > 1 and linha["data_nascimento"]:
+        candidatos = [c for c in candidatos if c.data_nascimento == linha["data_nascimento"]] or candidatos
+    return candidatos
 
 
 def _cortar(campo, valor):
@@ -79,36 +89,59 @@ def planejar(planilhas, ano):
 
     criancas = OrderedDict()  # chave -> _Crianca
     novas_por_nome = {}
+    trocas = []  # (criança do Código V errado, linha) para desfazer matrículas de importações antigas
     # Primeiro as linhas com Código V, para que uma linha sem código possa achar a mesma
     # criança numa linha com código de outra aba.
     for linha in sorted(linhas, key=lambda l: l["codigo_v"] is None):
         codigo = linha["codigo_v"]
         nome = linha["nome"] or ""
         chave = None
-        if codigo:
-            existente = por_codigo.get(codigo)
-            if existente is not None:
-                chave = ("id", existente.pk)
-                if chave not in criancas:
-                    criancas[chave] = _Crianca(existente=existente)
-                if nome and not _nomes_parecidos(nome, existente.nome):
-                    avisos.append({"onde": linha["onde"], "crianca": existente.nome, "mensagem": (
-                        f"Na planilha o nome é {nome}, mas o Código V {codigo} é de {existente.nome} "
-                        "no cadastro. Matriculei a criança do cadastro.")})
+        existente = por_codigo.get(codigo) if codigo else None
+        if existente is not None and nome and not _nomes_parecidos(nome, existente.nome):
+            # O Código V da linha é de outra criança: vale o nome (o código foi copiado errado).
+            candidatos = _pelo_nome(por_nome, linha, sem=existente)
+            if len(candidatos) > 1:
+                ignoradas.append({"onde": linha["onde"], "motivo": (
+                    f"o Código V {codigo} é de {existente.nome} e há {len(candidatos)} crianças chamadas "
+                    f"{nome} no cadastro; corrija o Código V")})
+                continue
+            certa = candidatos[0] if candidatos else None
+            if certa is None and linha["data_nascimento"] not in (None, existente.data_nascimento):
+                certa = "nova"
+            if certa is not None:
+                trocas.append((existente, linha))
+                if certa == "nova":
+                    mensagem = (f"O Código V {codigo} é de {existente.nome} (outra data de nascimento) e "
+                                f"{nome} não está no cadastro: cadastrei {nome} como criança nova.")
+                    existente, codigo = None, None
+                else:
+                    mensagem = (f"O Código V {codigo} é de {existente.nome}, mas a linha é de {certa.nome}: "
+                                f"matriculei {certa.nome} ({certa.codigo_v}).")
+                    existente = certa
+                avisos.append({"onde": linha["onde"], "crianca": nome, "mensagem": mensagem})
             else:
-                chave = ("codigo", codigo)
-                if chave not in criancas:
-                    if not nome:
-                        ignoradas.append({"onde": linha["onde"],
-                                          "motivo": f"Código V {codigo} não está no cadastro e a linha não tem nome"})
-                        continue
-                    criancas[chave] = _Crianca(dados={**_dados_da_linha(linha), "codigo_v": codigo})
-                    criancas[chave].onde = linha["onde"]
-                    novas_por_nome.setdefault(_chave_nome(nome), chave)
-                elif nome and not _nomes_parecidos(nome, criancas[chave].nome):
-                    avisos.append({"onde": linha["onde"], "crianca": criancas[chave].nome, "mensagem": (
-                        f"O Código V {codigo} aparece com outro nome ({nome}). "
-                        f"Usei o primeiro: {criancas[chave].nome}.")})
+                avisos.append({"onde": linha["onde"], "crianca": existente.nome, "mensagem": (
+                    f"Na planilha o nome é {nome}, mas o Código V {codigo} é de {existente.nome} "
+                    "no cadastro. Como a data de nascimento não mostra que é outra criança, "
+                    "matriculei a criança do cadastro.")})
+        if existente is not None:
+            chave = ("id", existente.pk)
+            if chave not in criancas:
+                criancas[chave] = _Crianca(existente=existente)
+        elif codigo:
+            chave = ("codigo", codigo)
+            if chave not in criancas:
+                if not nome:
+                    ignoradas.append({"onde": linha["onde"],
+                                      "motivo": f"Código V {codigo} não está no cadastro e a linha não tem nome"})
+                    continue
+                criancas[chave] = _Crianca(dados={**_dados_da_linha(linha), "codigo_v": codigo})
+                criancas[chave].onde = linha["onde"]
+                novas_por_nome.setdefault(_chave_nome(nome), chave)
+            elif nome and not _nomes_parecidos(nome, criancas[chave].nome):
+                avisos.append({"onde": linha["onde"], "crianca": criancas[chave].nome, "mensagem": (
+                    f"O Código V {codigo} aparece com outro nome ({nome}). "
+                    f"Usei o primeiro: {criancas[chave].nome}.")})
         else:
             chave_nome = _chave_nome(nome)
             candidatos = por_nome.get(chave_nome, [])
@@ -153,6 +186,8 @@ def planejar(planilhas, ano):
         if crianca_id in ids_existentes:
             ativas[crianca_id].add(turma_id)
 
+    desfazer = _matriculas_do_codigo_errado(trocas, criancas, mapa_salas, turmas, avisos)
+
     plano = []  # (crianca, grupo, letra, horario)
     ja_existiam = 0
     for crianca in criancas.values():
@@ -177,9 +212,39 @@ def planejar(planilhas, ano):
                 plano.append((crianca, grupo, letra, horario))
 
     return {
-        "grupos": grupos, "criancas": criancas, "plano": plano, "turmas": turmas,
+        "grupos": grupos, "criancas": criancas, "plano": plano, "turmas": turmas, "desfazer": desfazer,
         "ocupadas": ocupadas, "ja_existiam": ja_existiam, "avisos": avisos, "ignoradas": ignoradas,
     }
+
+
+def _matriculas_do_codigo_errado(trocas, criancas, mapa_salas, turmas, avisos):
+    """Matrículas que importações antigas fizeram na criança do Código V errado.
+
+    Antes, a linha com código de outra criança matriculava a dona do código. Se essa criança
+    não está naquela sala/horário em nenhuma outra linha e não tem presença lá, a matrícula
+    é desfeita; com presença, só fica o aviso para a coordenação decidir.
+    """
+    desfazer = {}
+    for errada, linha in trocas:
+        grupo = mapa_salas[linha["aba"]]
+        turma = turmas.get((grupo["sala_id"], linha["letra"], linha["horario"])) if grupo["sala_id"] else None
+        if turma is None:
+            continue
+        dela = criancas.get(("id", errada.pk))
+        if dela is not None and any(
+                g is grupo for g in dela.blocos.get((linha["letra"], linha["horario"]), [])):
+            continue  # está mesmo nessa turma, em outra linha
+        matricula = Matricula.objects.filter(crianca=errada, turma=turma, data_fim__isnull=True).first()
+        if matricula is None or matricula.pk in desfazer:
+            continue
+        if Presenca.objects.filter(crianca=errada, turma=turma).exists():
+            avisos.append({"onde": linha["onde"], "crianca": errada.nome, "mensagem": (
+                f"{errada.nome} foi matriculada em {turma} por causa do Código V errado, mas já tem "
+                "presença registrada lá. Confira e, se for o caso, encerre a matrícula pela tela de salas.")})
+            continue
+        desfazer[matricula.pk] = {"crianca": errada.nome, "codigo_v": errada.codigo_v,
+                                  "turma": str(turma), "onde": linha["onde"]}
+    return desfazer
 
 
 def _dados_da_linha(linha):
@@ -215,6 +280,7 @@ def resumir(plano_completo, planilhas):
             "variantes": sorted(g["variantes"]), "criancas": len(por_sala[id(g)]),
         } for g in grupos if por_sala[id(g)]), key=lambda s: s["nome"]),
         "matriculas_novas": len(plano),
+        "matriculas_desfeitas": list(plano_completo["desfazer"].values()),
         "ja_existiam": plano_completo["ja_existiam"],
         "criancas": len({id(c) for c, *_ in plano}),
         "turmas_novas": len(turmas_novas),
@@ -232,6 +298,8 @@ def gravar(plano_completo, ano, inicio):
 
     for letra, dia in DIA_DA_SEMANA.items():
         DiaTurma.objects.get_or_create(letra=letra, defaults={"dia_semana": dia})
+
+    Matricula.objects.filter(pk__in=list(plano_completo["desfazer"])).delete()
 
     plano = plano_completo["plano"]
     for grupo in {id(g): g for _, g, *_ in plano}.values():

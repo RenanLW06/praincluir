@@ -58,6 +58,7 @@ export interface CriancaDuplicada {
 export interface GrupoDuplicadas {
   nome: string;
   confianca: "alta" | "conferir";
+  nome_diferente: boolean; // achada pelo nascimento igual e nome quase igual (Sousa/Souza)
   sugerida: number;
   criancas: CriancaDuplicada[];
 }
@@ -201,6 +202,7 @@ export interface ResultadoMatriculas {
   }[];
   salas: { nome: string; nova: boolean; variantes: string[]; criancas: number }[];
   matriculas_novas: number;
+  matriculas_desfeitas: { crianca: string; codigo_v: string; turma: string; onde: string }[];
   ja_existiam: number;
   criancas: number;
   turmas_novas: number;

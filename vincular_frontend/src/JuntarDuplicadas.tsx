@@ -98,6 +98,9 @@ function CartaoGrupo({ grupo, aoResolver }: { grupo: GrupoDuplicadas; aoResolver
     <article className="rounded-2xl border border-borda bg-stone-50/60 p-4">
       <header className="mb-3 flex flex-wrap items-center gap-2">
         <h3 className="font-extrabold text-stone-900">{grupo.nome}</h3>
+        {grupo.nome_diferente && (
+          <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-800">nome escrito diferente, mesmo nascimento</span>
+        )}
         {grupo.confianca === "alta" ? (
           <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-800">mesmos dados: quase certo que é a mesma criança</span>
         ) : (
@@ -172,7 +175,7 @@ export default function JuntarDuplicadas({ aoFechar, aoMudar }: { aoFechar: () =
     <Modal
       largo
       titulo="Possíveis crianças duplicadas"
-      subtitulo="Crianças ativas com o mesmo nome. Escolha qual cadastro fica: o outro é desligado e tudo dele passa para o que fica."
+      subtitulo="Crianças ativas com o mesmo nome (ou nome quase igual e mesmo nascimento). Já vem marcado o cadastro da primeira importação: ele fica com o nome e o Código V, e as salas e o histórico do outro passam para ele."
       aoFechar={aoFechar}
     >
       {erro && <Aviso tipo="erro" aoFechar={() => setErro(null)}>{erro}</Aviso>}
