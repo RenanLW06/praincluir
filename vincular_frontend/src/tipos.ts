@@ -58,6 +58,7 @@ export interface CriancaDuplicada {
 export interface GrupoDuplicadas {
   nome: string;
   confianca: "alta" | "conferir";
+  nome_diferente: boolean; // achada pelo nascimento igual e nome quase igual (Sousa/Souza)
   sugerida: number;
   criancas: CriancaDuplicada[];
 }

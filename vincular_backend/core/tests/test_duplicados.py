@@ -26,7 +26,8 @@ class DuplicadasTests(BaseApi):
         self.assertEqual(corpo["count"], 1)
         grupo = corpo["results"][0]
         self.assertEqual({c["id"] for c in grupo["criancas"]}, {self.a.pk, self.b.pk})
-        self.assertEqual(grupo["sugerida"], self.b.pk)  # a que tem sala
+        self.assertEqual(grupo["sugerida"], self.a.pk)  # a da primeira importação, mesmo sem sala
+        self.assertFalse(grupo["nome_diferente"])
         b = next(c for c in grupo["criancas"] if c["id"] == self.b.pk)
         self.assertEqual(len(b["salas"]), 1)
         self.assertEqual(self.monitor_api.get("/api/criancas/duplicadas/").status_code, 403)
@@ -109,6 +110,15 @@ class FiltroPorSalaTests(BaseApi):
         ids = {c["id"] for c in self.admin_api.get("/api/criancas/?sem_turma=1&ativo=true").json()["results"]}
         self.assertEqual(ids, {nunca.pk, encerrada.pk})
 
+    def test_sem_sala_deixa_de_fora_as_possiveis_duplicadas(self):
+        original = Crianca.objects.create(nome="Maria Clara", codigo_v="T060")
+        copia = Crianca.objects.create(nome="MARIA CLARA (DUPLICADO)", codigo_v="T061")
+        self.matricular(copia, self.a_d1)
+        sozinha = self.crianca(7)
+        ids = {c["id"] for c in self.admin_api.get("/api/criancas/?sem_turma=1&ativo=true&page_size=100").json()["results"]}
+        self.assertIn(sozinha.pk, ids)
+        self.assertNotIn(original.pk, ids)
+
 
 class ExportarDuplicadasTests(BaseApi):
     def setUp(self):
@@ -147,3 +157,32 @@ class IdadesNaTurmaTests(BaseApi):
         matriculas = self.admin_api.get(f"/api/matriculas/?turma={self.a_d1.pk}").json()["results"]
         self.assertEqual(sorted((m["crianca_idade"] is None, m["crianca_idade"]) for m in matriculas),
                          [(False, 6), (False, 10), (True, None)])
+
+
+class NomeEscritoDiferenteTests(BaseApi):
+    def test_mesmo_nascimento_e_nome_quase_igual_e_duplicada(self):
+        nasc = date(2018, 5, 2)
+        cadastro = Crianca.objects.create(nome="ANA LARISSA COELHO DE SOUSA", codigo_v="T070", data_nascimento=nasc,
+                                          codigo_rm="RM1", distrito="D4")
+        da_sala = Crianca.objects.create(nome="ANA LARISSA COELHO DE SOUZA", codigo_v="T071", data_nascimento=nasc)
+        self.matricular(da_sala, self.a_d1)
+        # Parecidas, mas nascimento diferente: irmãs, não duplicadas.
+        Crianca.objects.create(nome="ANNA SOPHIA ANDRADE NERY", codigo_v="T072", data_nascimento=date(2016, 1, 1))
+        Crianca.objects.create(nome="ANNA VICTORIA ANDRADE NERY", codigo_v="T073", data_nascimento=date(2019, 1, 1))
+        # Gêmeos (mesmo nascimento, nomes diferentes) não podem ser confundidos.
+        Crianca.objects.create(nome="JOAO PEDRO LIMA SANTOS", codigo_v="T074", data_nascimento=date(2017, 7, 7))
+        Crianca.objects.create(nome="JOAO PAULO LIMA SANTOS", codigo_v="T075", data_nascimento=date(2017, 7, 7))
+
+        grupos = self.admin_api.get("/api/criancas/duplicadas/").json()["results"]
+        self.assertEqual(len(grupos), 1)
+        g = grupos[0]
+        self.assertEqual({c["id"] for c in g["criancas"]}, {cadastro.pk, da_sala.pk})
+        self.assertTrue(g["nome_diferente"])
+        self.assertEqual(g["sugerida"], cadastro.pk)  # vale a grafia da importação das crianças
+        self.assertEqual(g["nome"], "ANA LARISSA COELHO DE SOUSA")
+
+        r = self.admin_api.post(f"/api/criancas/{cadastro.pk}/juntar/", {"duplicada": da_sala.pk}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        cadastro.refresh_from_db()
+        self.assertEqual(cadastro.nome, "ANA LARISSA COELHO DE SOUSA")
+        self.assertTrue(Matricula.objects.filter(crianca=cadastro, data_fim__isnull=True).exists())

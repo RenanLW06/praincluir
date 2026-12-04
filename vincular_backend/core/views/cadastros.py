@@ -55,6 +55,8 @@ class CriancaViewSet(BaseViewSet):
             # exclude(matriculas__data_fim__isnull=True) deixaria essas de fora pelo LEFT JOIN).
             em_andamento = Matricula.objects.filter(crianca=OuterRef("pk"), data_fim__isnull=True)
             consulta = consulta.filter(~Exists(em_andamento))
+            # Possíveis duplicadas ficam de fora: resolvem-se juntando (a cópia sem sala some).
+            consulta = consulta.exclude(pk__in=duplicados.ids_em_duplicadas())
         sala = self.request.query_params.get("sala")
         if sala and sala.isdigit():  # quem está hoje numa sala (para os crachás, por exemplo)
             consulta = consulta.filter(matriculas__data_fim__isnull=True, matriculas__turma__sala_id=int(sala)).distinct()

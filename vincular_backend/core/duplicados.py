@@ -4,6 +4,8 @@
 registros), completa os dados que faltam e desliga a duplicada. Tudo numa transação e
 registrado na auditoria (pelos gatilhos do banco).
 """
+import difflib
+import re
 import unicodedata
 from collections import defaultdict
 from datetime import date
@@ -29,25 +31,72 @@ def nome_normalizado(nome):
     return " ".join(sem_acento.casefold().split())
 
 
+def nome_para_comparar(nome):
+    """Como o nome normalizado, mas sem observações entre parênteses: "ANA (DUPLICADO)" = "ana"."""
+    return nome_normalizado(re.sub(r"\([^)]*\)?", " ", nome or ""))
+
+
+# Nomes escritos diferente (Sousa/Souza, Artur/Arthur) só contam com a mesma data de nascimento.
+SEMELHANCA_MINIMA = 0.9
+
+
+def nomes_parecidos(a, b):
+    return difflib.SequenceMatcher(None, a, b).ratio() >= SEMELHANCA_MINIMA
+
+
 def _par(a, b):
     return (a, b) if a < b else (b, a)
 
 
 def grupos_de_duplicadas():
-    """Grupos de crianças ativas com o mesmo nome (sem os pares já marcados como diferentes)."""
-    por_nome = defaultdict(list)
-    for c in Crianca.objects.filter(ativo=True).only("id", "nome"):
-        por_nome[nome_normalizado(c.nome)].append(c.pk)
+    """Grupos de crianças ativas que parecem a mesma pessoa: mesmo nome (sem acento, caixa e observações
+    entre parênteses) ou nome quase igual com a mesma data de nascimento. Sem os pares já marcados
+    como pessoas diferentes."""
+    criancas = list(Crianca.objects.filter(ativo=True).only("id", "nome", "data_nascimento"))
+    chefe = {c.pk: c.pk for c in criancas}
+
+    def raiz(i):
+        while chefe[i] != i:
+            chefe[i] = chefe[chefe[i]]
+            i = chefe[i]
+        return i
+
+    def unir(a, b):
+        chefe[raiz(a)] = raiz(b)
+
+    por_nome, por_nascimento = defaultdict(list), defaultdict(list)
+    for c in criancas:
+        nome = nome_para_comparar(c.nome)
+        por_nome[nome].append(c.pk)
+        if c.data_nascimento:
+            por_nascimento[c.data_nascimento].append((c.pk, nome))
+    for ids in por_nome.values():
+        for outro in ids[1:]:
+            unir(ids[0], outro)
+    for lista in por_nascimento.values():
+        for i, (a, nome_a) in enumerate(lista):
+            for b, nome_b in lista[i + 1:]:
+                if nome_a != nome_b and nomes_parecidos(nome_a, nome_b):
+                    unir(a, b)
+
+    juntos = defaultdict(list)
+    for c in criancas:
+        juntos[raiz(c.pk)].append(c.pk)
     ignorados = set(ParNaoDuplicado.objects.values_list("crianca_a_id", "crianca_b_id"))
     grupos = []
-    for ids in por_nome.values():
+    for ids in juntos.values():
         if len(ids) < 2:
             continue
         pares = {_par(a, b) for i, a in enumerate(ids) for b in ids[i + 1:]}
         if pares <= ignorados:
             continue
-        grupos.append(ids)
+        grupos.append(sorted(ids))
     return grupos
+
+
+def ids_em_duplicadas():
+    """Todas as crianças que estão em algum grupo de possíveis duplicadas."""
+    return {i for g in grupos_de_duplicadas() for i in g}
 
 
 def _detalhes(ids):
@@ -75,8 +124,9 @@ def _detalhes(ids):
 
 
 def _sugerida(itens):
-    """Qual manter: a que tem mais histórico (salas, presenças, registros); depois, a mais antiga."""
-    return max(itens, key=lambda c: (len(c["salas"]), c["presencas"] + c["registros"], -int(c["id"])))["id"]
+    """Qual manter: a da primeira importação (a mais antiga no cadastro). Ela fica com o nome, o
+    Código V e os dados dela; as salas e o histórico da outra passam para ela ao juntar."""
+    return min(itens, key=lambda c: (c["criado_em"], int(c["id"])))["id"]
 
 
 def listar_duplicadas():
@@ -85,11 +135,14 @@ def listar_duplicadas():
         itens = _detalhes(sorted(ids))
         nascimentos = {c["data_nascimento"] for c in itens if c["data_nascimento"]}
         responsaveis = {nome_normalizado(c["responsavel"]) for c in itens if c["responsavel"]}
+        sugerida = _sugerida(itens)
         grupos.append({
-            "nome": itens[0]["nome"],
+            "nome": next(c["nome"] for c in itens if c["id"] == sugerida),
             # Mesmo nome e mesmo nascimento (ou responsável) é quase certeza; nascimento diferente pede cuidado.
             "confianca": "alta" if len(nascimentos) <= 1 and len(responsaveis) <= 1 else "conferir",
-            "sugerida": _sugerida(itens),
+            # Nome escrito diferente (Sousa/Souza): achado pela data de nascimento igual.
+            "nome_diferente": len({nome_para_comparar(c["nome"]) for c in itens}) > 1,
+            "sugerida": sugerida,
             "criancas": itens,
         })
     grupos.sort(key=lambda g: (g["confianca"] != "alta", g["nome"]))
