@@ -1,6 +1,6 @@
 import { mensagemDeErro } from "./erros.ts";
 import type {
-  Crianca, DiaTurma, GrupoDuplicadas, ResultadoJuncao, Matricula, Pagina, RegistroAuditoria, ResultadoImportacao, ResultadoMatriculas,
+  Crianca, DiaTurma, GrupoDuplicadas, ResultadoConciliacao, ResultadoJuncao, Matricula, Pagina, RegistroAuditoria, ResultadoImportacao, ResultadoMatriculas,
   PaginaDiario, PresencasDaCrianca, RegistroCrianca, ResumoOperacao, TipoRegistro, Sala, Sessao, Situacao, Turma, UsuarioResumo, Acesso, DadosAcesso,
 } from "./tipos.ts";
 import type { BuscaAtiva, Relatorio } from "./relatorios.ts";
@@ -388,6 +388,14 @@ export const api = {
   /** As possíveis duplicadas em planilha (uma linha por cadastro, com a sugestão de qual fica). */
   baixarDuplicadas(): Promise<void> {
     return baixar("/criancas/duplicadas/excel/", "possiveis_duplicadas.xlsx");
+  },
+
+  /** Planilha de conciliação com a lista oficial: prévia (ou aplica, com confirmar). */
+  aplicarConciliacao(arquivo: File, confirmar: boolean): Promise<ResultadoConciliacao> {
+    const corpo = new FormData();
+    corpo.append("arquivo", arquivo);
+    const sufixo = confirmar ? "?confirmar=1" : "";
+    return requisicao<ResultadoConciliacao>(`/criancas/duplicadas/conciliacao/${sufixo}`, { metodo: "POST", corpo });
   },
 
   juntarCriancas(manter: number, duplicada: number): Promise<ResultadoJuncao> {

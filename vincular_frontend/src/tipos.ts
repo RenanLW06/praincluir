@@ -63,6 +63,15 @@ export interface GrupoDuplicadas {
   criancas: CriancaDuplicada[];
 }
 
+export interface ResultadoConciliacao {
+  acoes: { grupo: number | string; tipo: "juntar" | "diferentes"; texto: string }[];
+  avisos: { grupo: number | string; texto: string }[];
+  pendencias: number;
+  juntar: number;
+  diferentes: number;
+  aplicado: boolean;
+}
+
 export interface ResultadoJuncao {
   manter: number;
   duplicada: number;
