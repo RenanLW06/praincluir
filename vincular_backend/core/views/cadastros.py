@@ -1,5 +1,7 @@
 """Usuários, crianças, salas, turmas, matrículas e realocações."""
 import mimetypes
+import re
+from collections import defaultdict
 
 from django.db.models import Count, Exists, Max, Min, OuterRef, Q
 from django.http import FileResponse, Http404, HttpResponse
@@ -11,7 +13,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .. import conciliacao, duplicados, planilhas
+from .. import conciliacao, duplicados, planilhas, relatorios
 from ..models import Auditoria, Crianca, DiaTurma, Matricula, Presenca, Realocacao, Sala, Usuario
 from ..permissions import AdminEscreveDemaisLeem, EhAdministrador, eh_administrador
 from ..serializers import (
@@ -24,6 +26,7 @@ from ..serializers import (
     SalaSerializer,
     TurmaSerializer,
     UsuarioSerializer,
+    idade_hoje,
 )
 from ..services import criancas_visiveis, esta_na_chamada, turmas_do_usuario, validar_data_da_turma
 from .auditoria import _filtro_auditoria_da_crianca, _pagina_de_auditoria
@@ -44,7 +47,7 @@ class CriancaViewSet(BaseViewSet):
     permission_classes = [AdminEscreveDemaisLeem]
     parser_classes = [JSONParser, MultiPartParser, FormParser]  # multipart para a foto
     http_method_names = ["get", "post", "put", "patch", "head", "options"]  # desligar = ativo=false
-    filterset_fields = {"ativo": ["exact"], "distrito": ["exact"]}
+    filterset_fields = {"ativo": ["exact"]}
     search_fields = ["nome", "codigo_v", "responsavel", "codigo_rm"]
     ordering_fields = ["nome", "data_nascimento", "codigo_v"]
 
@@ -57,6 +60,9 @@ class CriancaViewSet(BaseViewSet):
             consulta = consulta.filter(~Exists(em_andamento))
             # Possíveis duplicadas ficam de fora: resolvem-se juntando (a cópia sem sala some).
             consulta = consulta.exclude(pk__in=duplicados.ids_em_duplicadas())
+        distrito = (self.request.query_params.get("distrito") or "").strip()
+        if distrito:  # "sem" = crianças sem distrito no cadastro
+            consulta = consulta.filter(relatorios._q_distrito(distrito, prefixo=""))
         sala = self.request.query_params.get("sala")
         if sala and sala.isdigit():  # quem está hoje numa sala (para os crachás, por exemplo)
             consulta = consulta.filter(matriculas__data_fim__isnull=True, matriculas__turma__sala_id=int(sala)).distinct()
@@ -84,6 +90,51 @@ class CriancaViewSet(BaseViewSet):
                 salas[m.crianca_id].append(f"{dia} · {m.turma.codigo} · {m.turma.sala.nome}")
             for item in lista:
                 item["salas"] = salas[item["id"]]
+        return resposta
+
+    @action(detail=False, methods=["get"], permission_classes=[EhAdministrador])
+    def distritos(self, request):
+        """Distritos do cadastro, para o filtro da tela ("sem" = sem distrito)."""
+        return Response(relatorios.distritos_existentes())
+
+    @action(detail=False, methods=["get"], permission_classes=[EhAdministrador])
+    def exportar(self, request):
+        """As crianças do filtro da tela (busca, ativas, sem turma, distrito) em planilha.
+
+        Além da aba com todas, uma aba por distrito quando há mais de um.
+        """
+        criancas = list(self.filter_queryset(self.get_queryset()).order_by("nome"))
+        salas = defaultdict(list)
+        matriculas = (Matricula.objects.filter(crianca__in=criancas, data_fim__isnull=True)
+                      .select_related("turma__sala", "turma__letra")
+                      .order_by("turma__letra__dia_semana", "turma__horario"))
+        for m in matriculas:
+            dia = NOMES_DIAS_CURTOS.get(m.turma.letra.dia_semana, m.turma.letra_id)
+            salas[m.crianca_id].append(f"{dia} · {m.turma.codigo} · {m.turma.sala.nome}")
+        cabecalhos = ["Nome", "Código V", "Nascimento", "Idade", "Responsável", "Telefone",
+                      "Código RM", "Distrito", "Salas", "Situação"]
+
+        def linha(c):
+            return [c.nome, c.codigo_v, c.data_nascimento, idade_hoje(c.data_nascimento), c.responsavel or "",
+                    c.telefone or "", c.codigo_rm or "", (c.distrito or "").strip(), " | ".join(salas[c.pk]),
+                    "ativa" if c.ativo else "desligada"]
+
+        abas = [("Crianças", cabecalhos, [linha(c) for c in criancas])]
+        por_distrito = defaultdict(list)
+        for c in criancas:
+            por_distrito[(c.distrito or "").strip()].append(c)
+        if len(por_distrito) > 1:
+            for nome in sorted(por_distrito, key=lambda n: (n == "", n.casefold())):
+                abas.append((nome or "Sem distrito", cabecalhos, [linha(c) for c in por_distrito[nome]]))
+
+        partes = ["criancas"]
+        if request.query_params.get("sem_turma") in ("1", "true"):
+            partes.append("sem_turma")
+        distrito = (request.query_params.get("distrito") or "").strip()
+        if distrito:
+            partes.append("sem_distrito" if distrito == relatorios.SEM_DISTRITO else re.sub(r"\W+", "_", distrito))
+        resposta = HttpResponse(planilhas.gerar_xlsx_abas(abas), content_type=planilhas.XLSX_MIME)
+        resposta["Content-Disposition"] = f'attachment; filename="{"_".join(partes)}.xlsx"'
         return resposta
 
     @action(detail=True, methods=["get"], permission_classes=[IsAuthenticated])

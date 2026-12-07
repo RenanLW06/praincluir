@@ -237,19 +237,34 @@ def validar_linhas(linhas, hoje=None):
 
 
 def gerar_xlsx(titulo, cabecalhos, linhas):
+    return gerar_xlsx_abas([(titulo, cabecalhos, linhas)])
+
+
+def gerar_xlsx_abas(abas):
+    """abas: [(titulo, cabecalhos, linhas)] — uma aba para cada."""
     planilha = Workbook()
-    aba = planilha.active
-    aba.title = titulo[:31]
-    aba.append(cabecalhos)
-    for linha in linhas:
-        aba.append(list(linha))
-    for coluna in aba.columns:
-        largura = max((len(str(c.value)) for c in coluna if c.value is not None), default=8)
-        aba.column_dimensions[coluna[0].column_letter].width = min(largura + 2, 50)
-    aba.freeze_panes = "A2"
+    planilha.remove(planilha.active)
+    for titulo, cabecalhos, linhas in abas:
+        aba = planilha.create_sheet(_titulo_de_aba(titulo))
+        aba.append(cabecalhos)
+        for linha in linhas:
+            aba.append(list(linha))
+        for linha in aba.iter_rows(min_row=2):
+            for celula in linha:
+                if isinstance(celula.value, dt.date):
+                    celula.number_format = "DD/MM/YYYY"
+        for coluna in aba.columns:
+            largura = max((len(str(c.value)) for c in coluna if c.value is not None), default=8)
+            aba.column_dimensions[coluna[0].column_letter].width = min(largura + 2, 50)
+        aba.freeze_panes = "A2"
     saida = io.BytesIO()
     planilha.save(saida)
     return saida.getvalue()
+
+
+def _titulo_de_aba(titulo):
+    """O Excel não aceita : \\ / ? * [ ] no nome da aba, nem mais de 31 letras."""
+    return (re.sub(r"[:\\/?*\[\]]", "-", str(titulo)).strip() or "Aba")[:31]
 
 
 COLUNAS_MODELO = [  # (título, largura) — mesmo formato da lista oficial

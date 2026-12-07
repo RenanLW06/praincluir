@@ -1,5 +1,8 @@
 """Crianças cadastradas em dobro: encontrar, juntar e marcar como pessoas diferentes."""
+import io
 from datetime import date
+
+from openpyxl import load_workbook
 
 from core.models import Auditoria, Crianca, Matricula, Ocorrencia, Presenca
 
@@ -186,3 +189,52 @@ class NomeEscritoDiferenteTests(BaseApi):
         cadastro.refresh_from_db()
         self.assertEqual(cadastro.nome, "ANA LARISSA COELHO DE SOUSA")
         self.assertTrue(Matricula.objects.filter(crianca=cadastro, data_fim__isnull=True).exists())
+
+
+class ExportarCriancasTests(BaseApi):
+    """Exportação das crianças com os filtros da tela: distrito e só sem turma."""
+
+    def setUp(self):
+        super().setUp()
+        self.d1 = Crianca.objects.create(nome="ANA D1", codigo_v="V9101", data_nascimento=date(2018, 1, 1), distrito="D1")
+        self.d2 = Crianca.objects.create(nome="BIA D2", codigo_v="V9102", data_nascimento=date(2018, 1, 1), distrito="D2")
+        self.sem = Crianca.objects.create(nome="CAIO SEM", codigo_v="V9103", data_nascimento=date(2018, 1, 1))
+        self.matricular(self.d2, self.a_d1)
+
+    def baixar(self, consulta=""):
+        resposta = self.admin_api.get("/api/criancas/exportar/" + consulta)
+        self.assertEqual(resposta.status_code, 200)
+        planilha = load_workbook(io.BytesIO(resposta.content))
+        return resposta, {aba.title: [linha[0] for linha in aba.iter_rows(min_row=2, values_only=True)]
+                          for aba in planilha.worksheets}
+
+    def test_uma_aba_por_distrito(self):
+        _, abas = self.baixar("?ativo=true")
+        self.assertEqual(list(abas), ["Crianças", "D1", "D2", "Sem distrito"])
+        self.assertEqual(abas["D2"], ["BIA D2"])
+        self.assertEqual(abas["Sem distrito"], ["CAIO SEM"])
+
+    def test_filtra_por_distrito(self):
+        resposta, abas = self.baixar("?distrito=D1")
+        self.assertEqual(abas, {"Crianças": ["ANA D1"]})
+        self.assertIn("criancas_D1.xlsx", resposta["Content-Disposition"])
+        _, abas = self.baixar("?distrito=sem")
+        self.assertEqual(abas["Crianças"], ["CAIO SEM"])
+
+    def test_so_sem_turma(self):
+        resposta, abas = self.baixar("?sem_turma=1")
+        self.assertNotIn("BIA D2", abas["Crianças"])
+        self.assertIn("ANA D1", abas["Crianças"])
+        self.assertIn("criancas_sem_turma.xlsx", resposta["Content-Disposition"])
+
+    def test_salas_na_planilha_e_lista_filtrada(self):
+        resposta = self.admin_api.get("/api/criancas/exportar/?distrito=D2")
+        linha = next(load_workbook(io.BytesIO(resposta.content)).active.iter_rows(min_row=2, values_only=True))
+        self.assertIn("Sala Teste", linha[8])
+        nomes = [c["nome"] for c in self.admin_api.get("/api/criancas/?distrito=sem").json()["results"]]
+        self.assertIn("CAIO SEM", nomes)
+        self.assertNotIn("ANA D1", nomes)
+        self.assertEqual([d["valor"] for d in self.admin_api.get("/api/criancas/distritos/").json()][:2], ["D1", "D2"])
+
+    def test_monitor_nao_exporta(self):
+        self.assertEqual(self.monitor_api.get("/api/criancas/exportar/").status_code, 403)

@@ -66,6 +66,8 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
   const [buscaAplicada, setBuscaAplicada] = useState("");
   const [ativo, setAtivo] = useState<FiltroCriancas["ativo"]>("true");
   const [semTurma, setSemTurma] = useState(false);
+  const [distrito, setDistrito] = useState("");
+  const [distritos, setDistritos] = useState<{ valor: string; nome: string }[]>([]);
   const [pagina, setPagina] = useState(1);
   const [dados, setDados] = useState<Pagina<Crianca> | null>(null);
   const [carregando, setCarregando] = useState(true);
@@ -78,6 +80,11 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
   const pedido = useRef(0);
   const [pendencias, setPendencias] = useState<{ semSala: number; duplicadas: number } | null>(null);
   const [vendoDuplicadas, setVendoDuplicadas] = useState(false);
+
+  useEffect(() => {
+    if (!administrador) return;
+    api.distritosDasCriancas().then(setDistritos).catch(() => undefined);
+  }, [administrador, recarga]);
 
   // Pendências do cadastro (só administrador): crianças ativas sem sala e possíveis duplicadas.
   useEffect(() => {
@@ -96,7 +103,7 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
   // Números dos cartões (respeitam a busca e o "sem turma").
   useEffect(() => {
     let cancelado = false;
-    const base = { busca: buscaAplicada, semTurma };
+    const base = { busca: buscaAplicada, semTurma, distrito };
     Promise.all([
       api.contarCriancas({ ...base, ativo: "true" }),
       api.contarCriancas({ ...base, ativo: "false" }),
@@ -110,7 +117,7 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
     return () => {
       cancelado = true;
     };
-  }, [buscaAplicada, semTurma, recarga]);
+  }, [buscaAplicada, semTurma, distrito, recarga]);
 
   // Espera a pessoa parar de digitar antes de buscar.
   useEffect(() => {
@@ -127,7 +134,7 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
     setCarregando(true);
     setErro(null);
     api
-      .criancas({ busca: buscaAplicada, ativo, semTurma, pagina })
+      .criancas({ busca: buscaAplicada, ativo, semTurma, distrito, pagina })
       .then((resposta) => {
         if (numero === pedido.current) setDados(resposta);
       })
@@ -140,7 +147,7 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
       .finally(() => {
         if (numero === pedido.current) setCarregando(false);
       });
-  }, [buscaAplicada, ativo, semTurma, pagina, recarga]);
+  }, [buscaAplicada, ativo, semTurma, distrito, pagina, recarga]);
 
   function filtrar(acao: () => void) {
     acao();
@@ -151,7 +158,7 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
     setExportando(true);
     setErro(null);
     try {
-      await api.exportarCriancas(ativo === "true");
+      await api.exportarCriancas({ busca: buscaAplicada, ativo, semTurma, distrito });
     } catch (e) {
       setErro(textoDoErro(e));
     } finally {
@@ -169,6 +176,8 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
     setRecarga((n) => n + 1);
   }
 
+  const nomeDistrito = distritos.find((d) => d.valor === distrito)?.nome ?? distrito;
+  const descricaoDoFiltro = [semTurma && "sem turma", distrito && nomeDistrito].filter(Boolean).join(" · ");
   const total = dados?.count ?? 0;
   const inicio = total === 0 ? 0 : (pagina - 1) * TAMANHO_PAGINA_CRIANCAS + 1;
   const fim = Math.min(pagina * TAMANHO_PAGINA_CRIANCAS, total);
@@ -192,10 +201,11 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
             type="button"
             onClick={() => void exportar()}
             disabled={exportando}
+            title="Exporta as crianças do filtro atual (busca, ativas/desligadas, só sem turma e distrito), com uma aba por distrito"
             className="inline-flex items-center gap-2 rounded-xl border border-amarelo-200 bg-amarelo-50 px-4 py-2.5 text-sm font-bold text-amarelo-700 hover:bg-amarelo-100 disabled:opacity-50"
           >
             <Icone nome="download" className="h-4 w-4" />
-            {exportando ? "Gerando..." : "Exportar planilha"}
+            {exportando ? "Gerando..." : `Exportar ${descricaoDoFiltro || "planilha"}`}
           </button>
           <button
             type="button"
@@ -301,6 +311,26 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
           >
             {semTurma ? "✓ " : ""}Só sem turma
           </button>
+        )}
+        {administrador && distritos.length > 0 && (
+          <label className="mt-1 shrink-0">
+            <span className="sr-only">Distrito</span>
+            <select
+              value={distrito}
+              onChange={(e) => {
+                const valor = e.target.value;
+                filtrar(() => setDistrito(valor));
+              }}
+              className={`rounded-full border px-4 py-2.5 text-sm font-semibold ${
+                distrito ? "border-marca-700 bg-marca-50 text-marca-700" : "border-borda bg-white text-stone-600"
+              }`}
+            >
+              <option value="">Todos os distritos</option>
+              {distritos.map((d) => (
+                <option key={d.valor} value={d.valor}>{d.nome}</option>
+              ))}
+            </select>
+          </label>
         )}
       </section>
 

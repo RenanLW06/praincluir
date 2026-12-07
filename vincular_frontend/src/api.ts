@@ -167,11 +167,22 @@ export interface FiltroCriancas {
   busca?: string;
   ativo?: "" | "true" | "false";
   semTurma?: boolean;
+  distrito?: string; // "sem" = sem distrito no cadastro
   comSalas?: boolean; // traz as salas de cada criança (campo `salas`)
   pagina?: number;
 }
 
 export const TAMANHO_PAGINA_CRIANCAS = 50;
+
+function parametrosCriancas(filtro: FiltroCriancas): URLSearchParams {
+  const params = new URLSearchParams();
+  if (filtro.busca?.trim()) params.set("search", filtro.busca.trim());
+  if (filtro.ativo) params.set("ativo", filtro.ativo);
+  if (filtro.semTurma) params.set("sem_turma", "1");
+  if (filtro.distrito) params.set("distrito", filtro.distrito);
+  if (filtro.comSalas) params.set("com_salas", "1");
+  return params;
+}
 
 export const api = {
   async entrar(login: string, senha: string): Promise<Sessao> {
@@ -218,22 +229,16 @@ export const api = {
   },
 
   criancas(filtro: FiltroCriancas = {}): Promise<Pagina<Crianca>> {
-    const params = new URLSearchParams({ page_size: String(TAMANHO_PAGINA_CRIANCAS) });
-    if (filtro.busca?.trim()) params.set("search", filtro.busca.trim());
-    if (filtro.ativo) params.set("ativo", filtro.ativo);
-    if (filtro.semTurma) params.set("sem_turma", "1");
-    if (filtro.comSalas) params.set("com_salas", "1");
+    const params = parametrosCriancas(filtro);
+    params.set("page_size", String(TAMANHO_PAGINA_CRIANCAS));
     if (filtro.pagina && filtro.pagina > 1) params.set("page", String(filtro.pagina));
     return requisicao<Pagina<Crianca>>(`/criancas/?${params.toString()}`);
   },
 
   /** Quantas crianças atendem ao filtro (sem trazer a lista). */
   async contarCriancas(filtro: FiltroCriancas = {}): Promise<number> {
-    const params = new URLSearchParams({ page_size: "1" });
-    if (filtro.busca?.trim()) params.set("search", filtro.busca.trim());
-    if (filtro.ativo) params.set("ativo", filtro.ativo);
-    if (filtro.semTurma) params.set("sem_turma", "1");
-    if (filtro.comSalas) params.set("com_salas", "1");
+    const params = parametrosCriancas(filtro);
+    params.set("page_size", "1");
     return contar(`/criancas/?${params.toString()}`);
   },
 
@@ -274,8 +279,13 @@ export const api = {
     return baixar("/importacao/criancas/modelo/", "modelo_importacao_criancas.xlsx");
   },
 
-  exportarCriancas(somenteAtivas: boolean): Promise<void> {
-    return baixar(`/exportacao/criancas/${somenteAtivas ? "?ativo=1" : ""}`, "criancas.xlsx");
+  /** As crianças do filtro da tela em planilha (uma aba com todas e uma por distrito). */
+  exportarCriancas(filtro: FiltroCriancas): Promise<void> {
+    return baixar(`/criancas/exportar/?${parametrosCriancas(filtro).toString()}`, "criancas.xlsx");
+  },
+
+  distritosDasCriancas(): Promise<{ valor: string; nome: string }[]> {
+    return requisicao<{ valor: string; nome: string }[]>("/criancas/distritos/");
   },
 
   // ------------------------------------------------ visão geral (painel)
