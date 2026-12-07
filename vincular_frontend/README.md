@@ -53,7 +53,7 @@ As cores ficam em `src/index.css` (bloco `@theme`): `marca-*` (vermelho), `fundo
 
 ## Tela de crianças
 
-- Busca (nome, Código V, Código RM, responsável), filtro **Ativas / Desligadas / Todas** e **Só sem turma**; 50 por página.
+- Busca (nome, Código V, Código RM, responsável), filtro **Ativas / Desligadas / Todas**, **Só sem turma** e **Distrito**; 50 por página.
 - Clicar numa criança abre a **ficha**: dados, salas, frequência do ano, últimas presenças e registros, com
   **Imprimir**, **Registros** e (administrador) **Editar cadastro**: nome, nascimento, responsável, telefone, Código RM,
   distrito e foto (JPG, PNG ou WEBP, até 5 MB). O **Código V** aparece bloqueado (é permanente). Só o que mudou é enviado.
@@ -63,7 +63,8 @@ As cores ficam em `src/index.css` (bloco `@theme`): `marca-*` (vermelho), `fundo
 - **Crachás com QR**: escolha a sala e imprima (8 por folha A4). O QR tem o Código V.
 - No cadastro, o **Código V** pode ficar em branco: o sistema gera o próximo (V0001, V0002...) e o aviso mostra qual foi.
 - **Desligar / reativar**: a criança desligada sai das chamadas, mas nada é apagado.
-- **+ Nova criança** cadastra; **Exportar planilha** baixa o cadastro.
+- **+ Nova criança** cadastra; **Exportar** baixa as crianças do filtro atual (ex.: só sem turma do D3), com uma aba
+  com todas e uma por distrito, já com as salas de cada criança.
 
 ## Salas e turmas
 
