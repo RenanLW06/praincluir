@@ -236,6 +236,25 @@ def validar_linhas(linhas, hoje=None):
     return registros, ignoradas
 
 
+def codigos_v_da_planilha(conteudo):
+    """Códigos V da coluna "Código V" (ou "Código Vincular") da primeira aba que tiver essa coluna."""
+    for _, linhas in _abas_xlsx(conteudo):
+        linhas = iter(linhas)
+        cabecalho = [_normalizar(c or "") for c in next(linhas, ())]
+        coluna = next((i for i, c in enumerate(cabecalho) if c in ("codigo_v", "codigo_vincular")), None)
+        if coluna is None:
+            continue
+        codigos = []
+        for linha in linhas:
+            valor = _texto(linha[coluna]) if coluna < len(linha) else None
+            if valor and valor.upper() not in codigos:
+                codigos.append(valor.upper())
+        if not codigos:
+            raise ErroPlanilha("A coluna “Código V” está vazia.")
+        return codigos
+    raise ErroPlanilha("Nenhuma aba tem a coluna “Código V”.")
+
+
 def gerar_xlsx(titulo, cabecalhos, linhas):
     return gerar_xlsx_abas([(titulo, cabecalhos, linhas)])
 

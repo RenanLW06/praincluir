@@ -2,7 +2,8 @@
 import io
 from datetime import date
 
-from openpyxl import load_workbook
+from django.core.files.uploadedfile import SimpleUploadedFile
+from openpyxl import Workbook, load_workbook
 
 from core.models import Auditoria, Crianca, Matricula, Ocorrencia, Presenca
 
@@ -238,3 +239,39 @@ class ExportarCriancasTests(BaseApi):
 
     def test_monitor_nao_exporta(self):
         self.assertEqual(self.monitor_api.get("/api/criancas/exportar/").status_code, 403)
+
+
+class DesligarEmLoteTests(BaseApi):
+    def setUp(self):
+        super().setUp()
+        self.a = Crianca.objects.create(nome="ANA LOTE", codigo_v="V9201", data_nascimento=date(2018, 1, 1))
+        self.b = Crianca.objects.create(nome="BIA LOTE", codigo_v="V9202", data_nascimento=date(2018, 1, 1), ativo=False)
+        self.c = Crianca.objects.create(nome="CAIO FICA", codigo_v="V9203", data_nascimento=date(2018, 1, 1))
+        self.matricular(self.a, self.a_d1)
+
+    def enviar(self, codigos, confirmar=False, cabecalho="Código V"):
+        wb = Workbook()
+        wb.active.append(["Nome", cabecalho])
+        for c in codigos:
+            wb.active.append(["x", c])
+        saida = io.BytesIO()
+        wb.save(saida)
+        url = "/api/criancas/desligar-em-lote/" + ("?confirmar=1" if confirmar else "")
+        return self.admin_api.post(url, {"arquivo": SimpleUploadedFile("l.xlsx", saida.getvalue())}, format="multipart")
+
+    def test_previa_e_desliga(self):
+        previa = self.enviar(["v9201", "V9202", "V0000"]).json()
+        self.assertFalse(previa["aplicado"])
+        self.assertEqual([c["nome"] for c in previa["criancas"]], ["ANA LOTE"])
+        self.assertIn("Sala Teste", previa["criancas"][0]["salas"][0])
+        self.assertEqual((previa["ja_desligadas"], previa["nao_encontrados"]), (["V9202"], ["V0000"]))
+        self.assertTrue(Crianca.objects.get(pk=self.a.pk).ativo)
+
+        self.assertTrue(self.enviar(["V9201"], confirmar=True).json()["aplicado"])
+        self.assertFalse(Crianca.objects.get(pk=self.a.pk).ativo)
+        self.assertTrue(Crianca.objects.get(pk=self.c.pk).ativo)
+        self.assertTrue(Auditoria.objects.filter(tabela="crianca", registro_id=self.a.pk, acao="UPDATE").exists())
+
+    def test_planilha_sem_coluna_e_monitor(self):
+        self.assertEqual(self.enviar(["V9201"], cabecalho="Outra").status_code, 400)
+        self.assertEqual(self.monitor_api.post("/api/criancas/desligar-em-lote/", {}).status_code, 403)

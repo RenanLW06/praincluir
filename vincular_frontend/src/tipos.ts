@@ -63,6 +63,13 @@ export interface GrupoDuplicadas {
   criancas: CriancaDuplicada[];
 }
 
+export interface ResultadoDesligarEmLote {
+  criancas: { codigo_v: string; nome: string; salas: string[] }[];
+  ja_desligadas: string[];
+  nao_encontrados: string[];
+  aplicado: boolean;
+}
+
 export interface ResultadoConciliacao {
   acoes: { grupo: number | string; tipo: "juntar" | "diferentes"; texto: string }[];
   avisos: { grupo: number | string; texto: string }[];

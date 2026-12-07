@@ -62,7 +62,8 @@ As cores ficam em `src/index.css` (bloco `@theme`): `marca-*` (vermelho), `fundo
   diferentes**. **Exportar planilha** baixa todas as possíveis duplicadas. **Ativas sem sala** aplica o filtro dessas crianças.
 - **Crachás com QR**: escolha a sala e imprima (8 por folha A4). O QR tem o Código V.
 - No cadastro, o **Código V** pode ficar em branco: o sistema gera o próximo (V0001, V0002...) e o aviso mostra qual foi.
-- **Desligar / reativar**: a criança desligada sai das chamadas, mas nada é apagado.
+- **Desligar / reativar**: a criança desligada sai das chamadas, mas nada é apagado. **Desligar em lote** desliga várias
+  de uma vez a partir de uma planilha com a coluna “Código V” (mostra a prévia antes de confirmar).
 - **+ Nova criança** cadastra; **Exportar** baixa as crianças do filtro atual (ex.: só sem turma do D3), com uma aba
   com todas e uma por distrito, já com as salas de cada criança.
 

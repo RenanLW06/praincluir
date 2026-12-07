@@ -1,6 +1,6 @@
 import { mensagemDeErro } from "./erros.ts";
 import type {
-  Crianca, DiaTurma, GrupoDuplicadas, ResultadoConciliacao, ResultadoJuncao, Matricula, Pagina, RegistroAuditoria, ResultadoImportacao, ResultadoMatriculas,
+  Crianca, DiaTurma, GrupoDuplicadas, ResultadoConciliacao, ResultadoDesligarEmLote, ResultadoJuncao, Matricula, Pagina, RegistroAuditoria, ResultadoImportacao, ResultadoMatriculas,
   PaginaDiario, PresencasDaCrianca, RegistroCrianca, ResumoOperacao, TipoRegistro, Sala, Sessao, Situacao, Turma, UsuarioResumo, Acesso, DadosAcesso,
 } from "./tipos.ts";
 import type { BuscaAtiva, Relatorio } from "./relatorios.ts";
@@ -282,6 +282,14 @@ export const api = {
   /** As crianças do filtro da tela em planilha (uma aba com todas e uma por distrito). */
   exportarCriancas(filtro: FiltroCriancas): Promise<void> {
     return baixar(`/criancas/exportar/?${parametrosCriancas(filtro).toString()}`, "criancas.xlsx");
+  },
+
+  /** Planilha com a coluna "Código V": prévia (ou desliga, com confirmar). */
+  desligarEmLote(arquivo: File, confirmar: boolean): Promise<ResultadoDesligarEmLote> {
+    const corpo = new FormData();
+    corpo.append("arquivo", arquivo);
+    const sufixo = confirmar ? "?confirmar=1" : "";
+    return requisicao<ResultadoDesligarEmLote>(`/criancas/desligar-em-lote/${sufixo}`, { metodo: "POST", corpo });
   },
 
   distritosDasCriancas(): Promise<{ valor: string; nome: string }[]> {

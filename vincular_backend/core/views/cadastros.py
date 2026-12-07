@@ -92,6 +92,39 @@ class CriancaViewSet(BaseViewSet):
                 item["salas"] = salas[item["id"]]
         return resposta
 
+    @action(detail=False, methods=["post"], permission_classes=[EhAdministrador], url_path="desligar-em-lote")
+    def desligar_em_lote(self, request):
+        """Planilha com a coluna "Código V": prévia das crianças a desligar, ou desliga com ?confirmar=1.
+
+        Desligar não apaga nada (como o botão Desligar): a criança sai das chamadas e pode ser reativada.
+        """
+        arquivo = request.FILES.get("arquivo")
+        if arquivo is None:
+            raise serializers.ValidationError({"arquivo": ["Envie a planilha com a coluna “Código V”."]})
+        try:
+            codigos = planilhas.codigos_v_da_planilha(arquivo.read())
+        except planilhas.ErroPlanilha as erro:
+            raise serializers.ValidationError({"arquivo": [str(erro)]}) from erro
+        criancas = {c.codigo_v.upper(): c for c in Crianca.objects.filter(codigo_v__in=codigos)}
+        salas = defaultdict(list)
+        for m in (Matricula.objects.filter(crianca__in=criancas.values(), data_fim__isnull=True)
+                  .select_related("turma__sala", "turma__letra")):
+            dia = NOMES_DIAS_CURTOS.get(m.turma.letra.dia_semana, m.turma.letra_id)
+            salas[m.crianca_id].append(f"{dia} · {m.turma.codigo} · {m.turma.sala.nome}")
+        a_desligar = [c for c in criancas.values() if c.ativo]
+        confirmar = request.query_params.get("confirmar") in ("1", "true", "sim")
+        if confirmar and a_desligar:
+            for crianca in a_desligar:  # um por um, para a auditoria registrar cada criança
+                crianca.ativo = False
+                crianca.save(update_fields=["ativo"])
+        return Response({
+            "criancas": [{"codigo_v": c.codigo_v, "nome": c.nome, "salas": salas[c.pk]}
+                         for c in sorted(a_desligar, key=lambda c: c.nome)],
+            "ja_desligadas": sorted(c.codigo_v for c in criancas.values() if not c.ativo),
+            "nao_encontrados": [c for c in codigos if c not in criancas],
+            "aplicado": confirmar and bool(a_desligar),
+        })
+
     @action(detail=False, methods=["get"], permission_classes=[EhAdministrador])
     def distritos(self, request):
         """Distritos do cadastro, para o filtro da tela ("sem" = sem distrito)."""

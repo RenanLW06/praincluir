@@ -6,6 +6,7 @@ import { formatarDataBR } from "./criancaForm.ts";
 import JuntarDuplicadas from "./JuntarDuplicadas.tsx";
 import Crachas from "./Crachas.tsx";
 import FichaCrianca from "./FichaCrianca.tsx";
+import DesligarEmLote from "./DesligarEmLote.tsx";
 import FormCrianca, { CAMPO_CSS, Iniciais } from "./FormCrianca.tsx";
 import Icone from "./Icones.tsx";
 import type { NomeIconeExtra } from "./Icones.tsx";
@@ -62,6 +63,7 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
   const [registrosDe, setRegistrosDe] = useState<Crianca | null>(null);
   const [fichaDe, setFichaDe] = useState<Crianca | null>(null);
   const [vendoCrachas, setVendoCrachas] = useState(false);
+  const [desligandoEmLote, setDesligandoEmLote] = useState(false);
   const [busca, setBusca] = useState("");
   const [buscaAplicada, setBuscaAplicada] = useState("");
   const [ativo, setAtivo] = useState<FiltroCriancas["ativo"]>("true");
@@ -206,6 +208,14 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
           >
             <Icone nome="download" className="h-4 w-4" />
             {exportando ? "Gerando..." : `Exportar ${descricaoDoFiltro || "planilha"}`}
+          </button>
+          <button
+            type="button"
+            onClick={() => setDesligandoEmLote(true)}
+            title="Desligar várias crianças de uma vez por uma planilha com a coluna Código V"
+            className="inline-flex items-center gap-2 rounded-xl border border-borda bg-white px-4 py-2.5 text-sm font-bold text-stone-700 hover:bg-stone-50"
+          >
+            ⊘ Desligar em lote
           </button>
           <button
             type="button"
@@ -436,6 +446,16 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
         <FormCrianca crianca={edicao.crianca} aoFechar={() => setEdicao(null)} aoSalvar={aoSalvar} />
       )}
       {vendoCrachas && <Crachas aoFechar={() => setVendoCrachas(false)} />}
+      {desligandoEmLote && (
+        <DesligarEmLote
+          aoFechar={() => setDesligandoEmLote(false)}
+          aoAplicar={(mensagem) => {
+            setDesligandoEmLote(false);
+            setAviso(mensagem);
+            setRecarga((n) => n + 1);
+          }}
+        />
+      )}
       {fichaDe && (
         <FichaCrianca
           crianca={fichaDe}
