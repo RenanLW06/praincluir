@@ -28,7 +28,6 @@ function Cartao({ rotulo, valor, icone }: CartaoProps) {
         </span>
       </div>
       <p className="mt-3 text-2xl font-extrabold">{valor === null ? "–" : valor}</p>
-      <p className="text-stone-500">Visão da operação</p>
     </div>
   );
 }
@@ -73,7 +72,6 @@ export default function Dashboard({ aoNavegar }: { aoNavegar: (pagina: Pagina) =
       <Cabecalho
         eyebrow="Painel administrativo"
         titulo="Visão geral"
-        subtitulo="Acompanhe os principais indicadores e ações da operação."
       />
 
       {erro && (
