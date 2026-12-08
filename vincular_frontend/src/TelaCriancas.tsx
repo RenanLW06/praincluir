@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { api, TAMANHO_PAGINA_CRIANCAS, textoDoErro } from "./api.ts";
 import type { FiltroCriancas } from "./api.ts";
+import { codigoTurma, hojeISO, nomeDoDia, nomeDoHorario } from "./calendario.ts";
 import { formatarDataBR } from "./criancaForm.ts";
 import JuntarDuplicadas from "./JuntarDuplicadas.tsx";
 import Crachas from "./Crachas.tsx";
@@ -12,7 +13,8 @@ import Icone from "./Icones.tsx";
 import type { NomeIconeExtra } from "./Icones.tsx";
 import { Cabecalho } from "./Layout.tsx";
 import RegistrosCrianca from "./RegistrosCrianca.tsx";
-import type { Crianca, Pagina, Perfil } from "./tipos.ts";
+import type { Crianca, Pagina, Perfil, Turma } from "./tipos.ts";
+import { turmasDeHoje } from "./turmaDoMomento.ts";
 
 type Edicao = { crianca: Crianca | null } | null;
 type Contagens = { ativas: number; desligadas: number; todas: number };
@@ -69,6 +71,11 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
   const [ativo, setAtivo] = useState<FiltroCriancas["ativo"]>("true");
   const [semTurma, setSemTurma] = useState(false);
   const [distrito, setDistrito] = useState("");
+  // Monitor: abre na turma do horário de agora; "todas" mostra todas as crianças das suas turmas.
+  const [turmasHoje, setTurmasHoje] = useState<Turma[]>([]);
+  const [turmaAgora, setTurmaAgora] = useState<number | null>(null);
+  const [aba, setAba] = useState<number | "todas" | null>(administrador ? "todas" : null);
+  const turma = typeof aba === "number" ? aba : undefined;
   const [distritos, setDistritos] = useState<{ valor: string; nome: string }[]>([]);
   const [pagina, setPagina] = useState(1);
   const [dados, setDados] = useState<Pagina<Crianca> | null>(null);
@@ -82,6 +89,25 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
   const pedido = useRef(0);
   const [pendencias, setPendencias] = useState<{ semSala: number; duplicadas: number } | null>(null);
   const [vendoDuplicadas, setVendoDuplicadas] = useState(false);
+
+  useEffect(() => {
+    if (administrador) return;
+    let cancelado = false;
+    Promise.all([api.turmas(), api.diasTurma()])
+      .then(([turmas, dias]) => {
+        if (cancelado) return;
+        const { hoje, escolhida } = turmasDeHoje(turmas, dias, hojeISO(), new Date());
+        setTurmasHoje(hoje);
+        setTurmaAgora(escolhida?.id ?? null);
+        setAba(escolhida?.id ?? "todas");
+      })
+      .catch(() => {
+        if (!cancelado) setAba("todas");
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [administrador]);
 
   useEffect(() => {
     if (!administrador) return;
@@ -104,8 +130,9 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
 
   // Números dos cartões (respeitam a busca e o "sem turma").
   useEffect(() => {
+    if (aba === null) return;
     let cancelado = false;
-    const base = { busca: buscaAplicada, semTurma, distrito };
+    const base = { busca: buscaAplicada, semTurma, distrito, turma };
     Promise.all([
       api.contarCriancas({ ...base, ativo: "true" }),
       api.contarCriancas({ ...base, ativo: "false" }),
@@ -119,7 +146,7 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
     return () => {
       cancelado = true;
     };
-  }, [buscaAplicada, semTurma, distrito, recarga]);
+  }, [buscaAplicada, semTurma, distrito, turma, aba, recarga]);
 
   // Espera a pessoa parar de digitar antes de buscar.
   useEffect(() => {
@@ -131,12 +158,13 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
   }, [busca]);
 
   useEffect(() => {
+    if (aba === null) return; // monitor: espera saber a turma do horário
     pedido.current += 1;
     const numero = pedido.current;
     setCarregando(true);
     setErro(null);
     api
-      .criancas({ busca: buscaAplicada, ativo, semTurma, distrito, pagina })
+      .criancas({ busca: buscaAplicada, ativo, semTurma, distrito, turma, pagina })
       .then((resposta) => {
         if (numero === pedido.current) setDados(resposta);
       })
@@ -149,7 +177,7 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
       .finally(() => {
         if (numero === pedido.current) setCarregando(false);
       });
-  }, [buscaAplicada, ativo, semTurma, distrito, pagina, recarga]);
+  }, [buscaAplicada, ativo, semTurma, distrito, turma, aba, pagina, recarga]);
 
   function filtrar(acao: () => void) {
     acao();
@@ -237,6 +265,40 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
         </div>
         )}
       </div>
+
+      {!administrador && aba !== null && (
+        <nav aria-label="Turmas" className="flex flex-wrap items-center gap-2">
+          {turmasHoje.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              aria-pressed={aba === t.id}
+              onClick={() => filtrar(() => setAba(t.id))}
+              className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${
+                aba === t.id ? "border-marca-600 bg-marca-600 text-white" : "border-borda bg-white text-stone-700 hover:bg-stone-50"
+              }`}
+            >
+              {codigoTurma(t.letra, t.horario)} · {nomeDoHorario(t.horario)} · {t.sala_nome}
+              {t.id === turmaAgora && (
+                <span className={`ml-2 rounded-full px-2 py-0.5 text-xs ${aba === t.id ? "bg-white/20" : "bg-marca-50 text-marca-700"}`}>agora</span>
+              )}
+            </button>
+          ))}
+          <button
+            type="button"
+            aria-pressed={aba === "todas"}
+            onClick={() => filtrar(() => setAba("todas"))}
+            className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${
+              aba === "todas" ? "border-marca-600 bg-marca-600 text-white" : "border-borda bg-white text-stone-700 hover:bg-stone-50"
+            }`}
+          >
+            Todas as minhas crianças
+          </button>
+          {turmasHoje.length === 0 && (
+            <span className="text-sm text-stone-500">Hoje ({nomeDoDia(hojeISO())}) você não tem turma.</span>
+          )}
+        </nav>
+      )}
 
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
         <CartaoFiltro

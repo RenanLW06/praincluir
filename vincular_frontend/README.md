@@ -54,6 +54,8 @@ As cores ficam em `src/index.css` (bloco `@theme`): `marca-*` (vermelho), `fundo
 ## Tela de crianças
 
 - Busca (nome, Código V, Código RM, responsável), filtro **Ativas / Desligadas / Todas**, **Só sem turma** e **Distrito**; 50 por página.
+- **Monitor**: a tela abre nas crianças da turma do horário de agora (1º horário até 15:15, depois o 2º), com
+  uma aba para cada turma do dia e **Todas as minhas crianças** para ver o total.
 - Clicar numa criança abre a **ficha**: dados, salas, frequência do ano, últimas presenças e registros, com
   **Imprimir**, **Registros** e (administrador) **Editar cadastro**: nome, nascimento, responsável, telefone, Código RM,
   distrito e foto (JPG, PNG ou WEBP, até 5 MB). O **Código V** aparece bloqueado (é permanente). Só o que mudou é enviado.
