@@ -63,6 +63,10 @@ class CriancaViewSet(BaseViewSet):
         distrito = (self.request.query_params.get("distrito") or "").strip()
         if distrito:  # "sem" = crianças sem distrito no cadastro
             consulta = consulta.filter(relatorios._q_distrito(distrito, prefixo=""))
+        turmas = [t for t in (self.request.query_params.get("turma") or "").split(",") if t.strip().isdigit()]
+        if turmas:  # quem está matriculado nessas turmas (ex.: a turma do horário, na tela do monitor)
+            consulta = consulta.filter(matriculas__data_fim__isnull=True,
+                                       matriculas__turma_id__in=[int(t) for t in turmas]).distinct()
         sala = self.request.query_params.get("sala")
         if sala and sala.isdigit():  # quem está hoje numa sala (para os crachás, por exemplo)
             consulta = consulta.filter(matriculas__data_fim__isnull=True, matriculas__turma__sala_id=int(sala)).distinct()

@@ -168,6 +168,7 @@ export interface FiltroCriancas {
   ativo?: "" | "true" | "false";
   semTurma?: boolean;
   distrito?: string; // "sem" = sem distrito no cadastro
+  turma?: number; // só as matriculadas nessa turma
   comSalas?: boolean; // traz as salas de cada criança (campo `salas`)
   pagina?: number;
 }
@@ -180,6 +181,7 @@ function parametrosCriancas(filtro: FiltroCriancas): URLSearchParams {
   if (filtro.ativo) params.set("ativo", filtro.ativo);
   if (filtro.semTurma) params.set("sem_turma", "1");
   if (filtro.distrito) params.set("distrito", filtro.distrito);
+  if (filtro.turma) params.set("turma", String(filtro.turma));
   if (filtro.comSalas) params.set("com_salas", "1");
   return params;
 }

@@ -275,3 +275,22 @@ class DesligarEmLoteTests(BaseApi):
     def test_planilha_sem_coluna_e_monitor(self):
         self.assertEqual(self.enviar(["V9201"], cabecalho="Outra").status_code, 400)
         self.assertEqual(self.monitor_api.post("/api/criancas/desligar-em-lote/", {}).status_code, 403)
+
+
+class FiltroPorTurmaTests(BaseApi):
+    """Tela inicial do monitor: só as crianças da turma do horário."""
+
+    def test_monitor_ve_so_a_turma_pedida(self):
+        a_d2 = self.turma(self.sala, "A", "D2")
+        primeira = Crianca.objects.create(nome="PRIMEIRO HORARIO", codigo_v="V9301", data_nascimento=date(2018, 1, 1))
+        segunda = Crianca.objects.create(nome="SEGUNDO HORARIO", codigo_v="V9302", data_nascimento=date(2018, 1, 1))
+        self.matricular(primeira, self.a_d1)
+        self.matricular(segunda, a_d2)
+
+        def nomes(consulta):
+            return {c["nome"] for c in self.monitor_api.get("/api/criancas/" + consulta).json()["results"]}
+
+        self.assertEqual(nomes(f"?turma={self.a_d1.pk}"), {"PRIMEIRO HORARIO"})
+        self.assertEqual(nomes(f"?turma={a_d2.pk}"), {"SEGUNDO HORARIO"})
+        self.assertEqual(nomes(f"?turma={self.a_d1.pk},{a_d2.pk}"), {"PRIMEIRO HORARIO", "SEGUNDO HORARIO"})
+        self.assertEqual(nomes(""), {"PRIMEIRO HORARIO", "SEGUNDO HORARIO"})
