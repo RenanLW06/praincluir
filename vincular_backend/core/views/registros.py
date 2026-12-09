@@ -1,11 +1,12 @@
 """Registros das crianças e diário das salas."""
+from django.db.models import Q
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 
 from ..models import DiarioSala, Ocorrencia
 from ..permissions import EhAdministrador, eh_administrador
 from ..serializers import DiarioSalaSerializer, OcorrenciaSerializer
-from ..services import criancas_visiveis
+from ..services import criancas_do_usuario
 from .base import BaseViewSet
 
 
@@ -19,8 +20,11 @@ class OcorrenciaViewSet(BaseViewSet):
     search_fields = ["texto"]
 
     def get_queryset(self):
+        # O histórico é de quem cuida da criança: o monitor vê os registros das crianças das
+        # salas dele (não os das realocadas para ele por um dia), além dos que ele mesmo escreveu.
+        usuario = self.request.user
         return Ocorrencia.objects.select_related("autor").filter(
-            crianca__in=criancas_visiveis(self.request.user)
+            Q(crianca__in=criancas_do_usuario(usuario)) | Q(autor=usuario)
         )
 
     def get_permissions(self):

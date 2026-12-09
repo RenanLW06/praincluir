@@ -19,11 +19,12 @@ const SELO_ENCAIXE: Record<Encaixe, { texto: string; cor: string }> = {
 };
 
 // ---------------------------------------------------------------- turma (matrículas)
-export default function PainelTurma({ turma, dia, aoFechar, aoMudar }: {
+export default function PainelTurma({ turma, dia, aoFechar, aoMudar, aoRealocar }: {
   turma: Turma;
   dia: string;
   aoFechar: () => void;
   aoMudar: () => void; // recarrega a grade (ocupação)
+  aoRealocar?: () => void; // abre a realocação de um dia com esta turma de origem
 }) {
   const [matriculas, setMatriculas] = useState<Matricula[] | null>(null);
   const [capacidade, setCapacidade] = useState(String(turma.capacidade));
@@ -190,7 +191,19 @@ export default function PainelTurma({ turma, dia, aoFechar, aoMudar }: {
       {aviso && <Aviso tipo="ok" aoFechar={() => setAviso(null)}>{aviso}</Aviso>}
 
       <section>
-        <h3 className="mb-2 font-extrabold">Crianças matriculadas</h3>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-extrabold">Crianças matriculadas</h3>
+          {aoRealocar && ocupadas > 0 && (
+            <button
+              type="button"
+              onClick={aoRealocar}
+              title="O monitor faltou? Leve as crianças desta turma para outra só por um dia."
+              className="rounded-lg border border-borda bg-white px-3 py-1.5 text-sm font-semibold text-stone-700 hover:bg-stone-100"
+            >
+              ⇄ Realocar por um dia
+            </button>
+          )}
+        </div>
         {matriculas === null ? (
           <p className="text-sm text-stone-500">Carregando...</p>
         ) : ativas.length === 0 ? (

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  camposAlterados, errosDosCampos, formDe, formVazio, montarMultipart, validarForm, valorLegivel,
+  acrescentarObservacao, camposAlterados, errosDosCampos, formDe, formVazio, montarMultipart, validarForm, valorLegivel,
 } from "./criancaForm.ts";
 import type { Crianca } from "./tipos.ts";
 
@@ -65,6 +65,7 @@ test("na criação vai tudo, com opcionais vazios como null", () => {
   assert.deepEqual(camposAlterados(form, null), {
     nome: "Maria", data_nascimento: "2016-05-20", codigo_v: "V1", responsavel: "Ana",
     telefone: "88999999999", codigo_rm: null, distrito: null, ativo: true,
+    gosta: null, nao_gosta: null, observacao: null, observacoes_importantes: null,
   });
 });
 
@@ -97,4 +98,18 @@ test("valores legíveis", () => {
   assert.equal(valorLegivel("data_nascimento", "2016-05-20"), "20/05/2016");
   assert.equal(valorLegivel("distrito", null), "—");
   assert.equal(valorLegivel("nome", "Ana"), "Ana");
+});
+
+test("acrescentarObservacao junta com ponto e vírgula e não repete", () => {
+  assert.equal(acrescentarObservacao("", "TEA"), "TEA");
+  assert.equal(acrescentarObservacao("TEA", "TDAH"), "TEA; TDAH");
+  assert.equal(acrescentarObservacao("TEA; tdah", "TDAH"), "TEA; tdah");
+  assert.equal(acrescentarObservacao("TEA\nAsma", "Epilepsia"), "TEA; Asma; Epilepsia");
+});
+
+test("perguntas da matrícula vão no cadastro e vazias viram null", () => {
+  const form = { ...formVazio(), nome: "Ana", gosta: " Desenhar ", observacoes_importantes: "" };
+  const campos = camposAlterados(form, null);
+  assert.equal(campos.gosta, "Desenhar");
+  assert.equal(campos.observacoes_importantes, null);
 });

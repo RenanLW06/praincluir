@@ -24,7 +24,7 @@ from .models import (
     Usuario,
 )
 from .permissions import eh_administrador
-from .services import criancas_visiveis, turmas_do_usuario, validar_data_da_turma
+from .services import criancas_do_usuario, criancas_visiveis, turmas_do_usuario, validar_data_da_turma
 
 
 def idade_hoje(nascimento):
@@ -182,6 +182,7 @@ def url_da_foto(crianca):
 CAMPOS_PUBLICOS_CRIANCA = [
     "id", "nome", "data_nascimento", "idade", "codigo_v", "responsavel",
     "codigo_rm", "foto", "distrito", "ativo",
+    "gosta", "nao_gosta", "observacao", "observacoes_importantes",
 ]
 
 
@@ -214,6 +215,12 @@ class CriancaSerializer(serializers.ModelSerializer):
 
     def validate_telefone(self, valor):
         return (valor or "").strip() or None
+
+    def _texto_livre(self, valor):
+        return (valor or "").strip() or None
+
+    validate_gosta = validate_nao_gosta = validate_observacao = _texto_livre
+    validate_observacoes_importantes = _texto_livre
 
     def validate_data_nascimento(self, valor):
         if valor is not None and valor > timezone.localdate():
@@ -248,10 +255,23 @@ class CriancaSerializer(serializers.ModelSerializer):
 
 
 class CriancaMonitorSerializer(CriancaSerializer):
-    """Versão para monitores: sem telefone."""
+    """Versão para monitores: sem telefone. `so_hoje`: a criança não é das salas do monitor,
+    só está realocada com ele hoje (ele não vê o histórico dela)."""
+
+    so_hoje = serializers.SerializerMethodField()
 
     class Meta(CriancaSerializer.Meta):
-        fields = CAMPOS_PUBLICOS_CRIANCA
+        fields = CAMPOS_PUBLICOS_CRIANCA + ["so_hoje"]
+
+    def get_so_hoje(self, obj):
+        proprias = self.context.get("criancas_proprias")
+        if proprias is None:
+            request = self.context.get("request")
+            if request is None:
+                return False
+            proprias = set(criancas_do_usuario(request.user).values_list("pk", flat=True))
+            self.context["criancas_proprias"] = proprias
+        return obj.pk not in proprias
 
 
 class SalaSerializer(serializers.ModelSerializer):
@@ -358,11 +378,13 @@ class MatriculaSerializer(serializers.ModelSerializer):
 
 class RealocacaoSerializer(serializers.ModelSerializer):
     crianca_nome = serializers.CharField(source="crianca.nome", read_only=True)
+    origem_nome = serializers.CharField(source="turma_origem.__str__", read_only=True)
+    destino_nome = serializers.CharField(source="turma_destino.__str__", read_only=True)
 
     class Meta:
         model = Realocacao
-        fields = ["id", "crianca", "crianca_nome", "turma_origem", "turma_destino",
-                  "data", "realizada_por", "criada_em"]
+        fields = ["id", "crianca", "crianca_nome", "turma_origem", "origem_nome", "turma_destino",
+                  "destino_nome", "data", "realizada_por", "criada_em"]
         read_only_fields = ["realizada_por", "criada_em"]
 
     def validate(self, attrs):
@@ -371,6 +393,17 @@ class RealocacaoSerializer(serializers.ModelSerializer):
         data = attrs.get("data", getattr(self.instance, "data", None))
         if destino is not None and data is not None:
             validar_data_da_turma(destino, data)
+        return attrs
+
+
+class RealocacaoRapidaSerializer(serializers.Serializer):
+    turma_origem = serializers.PrimaryKeyRelatedField(queryset=Turma.objects.select_related("letra"))
+    turma_destino = serializers.PrimaryKeyRelatedField(queryset=Turma.objects.select_related("letra"))
+    criancas = serializers.ListField(child=serializers.IntegerField(), required=False, allow_empty=False)
+    data = serializers.DateField(required=False)
+
+    def validate(self, attrs):
+        attrs.setdefault("data", timezone.localdate())
         return attrs
 
 

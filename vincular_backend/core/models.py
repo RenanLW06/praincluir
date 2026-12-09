@@ -88,6 +88,13 @@ class Crianca(models.Model):
     foto = models.ImageField(upload_to=caminho_da_foto, null=True, blank=True)
     distrito = models.CharField(max_length=100, null=True, blank=True)
     ativo = models.BooleanField(default=True)  # desligada = False (nunca apagar)
+    # Perguntas da matrícula (opcionais).
+    gosta = models.TextField(null=True, blank=True)
+    nao_gosta = models.TextField(null=True, blank=True)
+    observacao = models.TextField(null=True, blank=True)
+    # Saúde e cuidados (TEA, TDAH, alergias, sensibilidade a som...): aparece em destaque para
+    # quem cuida da criança, inclusive quando ela está realocada em outra sala.
+    observacoes_importantes = models.TextField(null=True, blank=True)
     criado_em = models.DateTimeField(auto_now_add=True)
     atualizado_em = models.DateTimeField(auto_now=True)
 

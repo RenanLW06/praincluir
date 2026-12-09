@@ -127,6 +127,11 @@ export interface Crianca {
   foto: string | null; // URL
   distrito: string | null;
   ativo: boolean;
+  gosta?: string | null; // perguntas da matrícula
+  nao_gosta?: string | null;
+  observacao?: string | null;
+  observacoes_importantes?: string | null; // saúde e cuidados: TEA, alergias...
+  so_hoje?: boolean; // monitor: não é das salas dele, só está realocada com ele hoje
   salas?: string[]; // só com ?com_salas=1: "Quarta · C1 · Judô"
   criado_em?: string;
   atualizado_em?: string;
@@ -254,13 +259,31 @@ export interface RegistroPresenca extends TurmaDaCrianca {
 }
 
 export interface PresencasDaCrianca {
-  crianca: { id: number; nome: string; codigo_v: string; ativo: boolean };
+  crianca: { id: number; nome: string; codigo_v: string; ativo: boolean; observacoes_importantes?: string | null };
   data: string;
   ano: number;
   turmas: (TurmaDaCrianca & { data_inicio: string })[];
   aulas: AulaDaCrianca[];
   historico: RegistroPresenca[];
   resumo: { aulas: number; presente: number; atrasado: number; ausente: number; ausente_justificada: number; frequencia: number | null };
+  com_historico?: boolean; // false: criança só realocada para o monitor hoje
+}
+
+export interface Realocacao {
+  id: number;
+  crianca: number;
+  crianca_nome: string;
+  turma_origem: number;
+  origem_nome: string;
+  turma_destino: number;
+  destino_nome: string;
+  data: string;
+}
+
+export interface ConsultaRealocacao {
+  data: string;
+  na_chamada: { crianca: number; nome: string; codigo_v: string; realocada: boolean }[];
+  realocadas: Realocacao[];
 }
 
 /** Registro da criança: ocorrido ou evolução (tabela `ocorrencia`). */

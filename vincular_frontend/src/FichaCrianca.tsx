@@ -5,6 +5,7 @@ import { api, textoDoErro } from "./api.ts";
 import { codigoTurma, hojeISO } from "./calendario.ts";
 import { formatarDataBR } from "./criancaForm.ts";
 import { imprimirNoTemaClaro } from "./relatorios.ts";
+import { QuadroCuidados } from "./CuidadosCrianca.tsx";
 import { Iniciais } from "./FormCrianca.tsx";
 import { COR_SITUACAO, ROTULO_SITUACAO } from "./presencaCrianca.ts";
 import { Aviso, Modal } from "./ui.tsx";
@@ -46,7 +47,11 @@ export default function FichaCrianca({ crianca, administrador, aoFechar, aoEdita
   const [registros, setRegistros] = useState<{ total: number; lista: RegistroCrianca[] } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
+  // Criança só realocada para o monitor hoje: ele vê os cuidados, não o histórico dela.
+  const soHoje = !administrador && crianca.so_hoje === true;
+
   useEffect(() => {
+    if (soHoje) return;
     let valido = true;
     api
       .presencasDaCrianca(crianca.id, hoje, ano)
@@ -59,7 +64,7 @@ export default function FichaCrianca({ crianca, administrador, aoFechar, aoEdita
     return () => {
       valido = false;
     };
-  }, [crianca.id, hoje, ano]);
+  }, [crianca.id, hoje, ano, soHoje]);
 
   const resumo = presencas?.resumo;
   const ultimas = [...(presencas?.historico ?? [])].sort((a, b) => b.data.localeCompare(a.data)).slice(0, ULTIMAS_PRESENCAS);
@@ -70,7 +75,7 @@ export default function FichaCrianca({ crianca, administrador, aoFechar, aoEdita
     <div className="so-imprimir">
       <Modal
         titulo={crianca.nome}
-        subtitulo={`Código V ${crianca.codigo_v}${crianca.ativo ? "" : " · desligada"}`}
+        subtitulo={`Código V ${crianca.codigo_v}${crianca.ativo ? "" : " · desligada"}${soHoje ? " · realocada para a sua sala só hoje" : ""}`}
         aoFechar={aoFechar}
         rodape={
           <div className="flex flex-wrap justify-end gap-2 print:hidden">
@@ -99,6 +104,16 @@ export default function FichaCrianca({ crianca, administrador, aoFechar, aoEdita
             <Dado rotulo="Situação">{crianca.ativo ? "Ativa" : "Desligada"}</Dado>
           </dl>
         </div>
+
+        <QuadroCuidados crianca={crianca} />
+
+        {soHoje ? (
+          <p className="rounded-xl border border-amarelo-200 bg-amarelo-50 px-4 py-3 text-sm text-stone-700">
+            Esta criança está com você <strong>só hoje</strong> (realocada de outra sala). O histórico dela
+            (frequência e registros) fica com o monitor da sala dela. Amanhã ela volta para a sala de sempre.
+          </p>
+        ) : (
+        <>
 
         <Bloco titulo={`Salas em ${ano}`}>
           {!presencas ? (
@@ -180,6 +195,8 @@ export default function FichaCrianca({ crianca, administrador, aoFechar, aoEdita
             </ul>
           )}
         </Bloco>
+        </>
+        )}
       </Modal>
     </div>,
     document.body,

@@ -6,6 +6,7 @@ import { codigoTurma, hojeISO, nomeDoDia, nomeDoHorario } from "./calendario.ts"
 import { formatarDataBR } from "./criancaForm.ts";
 import JuntarDuplicadas from "./JuntarDuplicadas.tsx";
 import Crachas from "./Crachas.tsx";
+import { SeloCuidado } from "./CuidadosCrianca.tsx";
 import FichaCrianca from "./FichaCrianca.tsx";
 import DesligarEmLote from "./DesligarEmLote.tsx";
 import FormCrianca, { CAMPO_CSS, Iniciais } from "./FormCrianca.tsx";
@@ -445,6 +446,16 @@ export default function TelaCriancas({ perfil }: { perfil: Perfil }) {
                   <Iniciais nome={c.nome} foto={c.foto} />
                   <span className="min-w-0">
                     <span className="block truncate font-medium text-stone-900">{c.nome}</span>
+                    {(c.so_hoje || c.observacoes_importantes) && (
+                      <span className="my-0.5 flex min-w-0 flex-wrap gap-1">
+                        {c.so_hoje && (
+                          <span title="Realocada para a sua sala só hoje" className="rounded-full bg-amarelo-100 px-2 py-0.5 text-xs font-bold text-amarelo-700">
+                            ⇄ só hoje
+                          </span>
+                        )}
+                        <SeloCuidado texto={c.observacoes_importantes} />
+                      </span>
+                    )}
                     <span className="block text-xs text-stone-500">
                       Código V {c.codigo_v}
                       {c.idade !== null && c.data_nascimento
