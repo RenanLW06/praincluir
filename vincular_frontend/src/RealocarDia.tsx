@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { api, textoDoErro } from "./api.ts";
 import { codigoTurma, formatarData, hojeISO, nomeDoDia, nomeDoHorario, turmasDoDia } from "./calendario.ts";
 import { CAMPO_CSS } from "./FormCrianca.tsx";
-import { destinosPossiveis, proximaAulaDaTurma } from "./realocacao.ts";
+import { destinosPossiveis, filtrarTurmas, proximaAulaDaTurma } from "./realocacao.ts";
 import { Aviso, Modal } from "./ui.tsx";
-import type { ConsultaRealocacao, DiaTurma, Sala, Turma } from "./tipos.ts";
+import type { ConsultaRealocacao, Crianca, DiaTurma, Sala, Turma } from "./tipos.ts";
+
+const BUSCA_CSS = `${CAMPO_CSS} mb-2`;
 
 /**
  * Realocação de um dia: o monitor faltou (ou a sala não pode ser usada) e as crianças já estão
@@ -29,11 +31,20 @@ export default function RealocarDia({ turmas, dias, salas, origemInicial, aoFech
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [buscaOrigem, setBuscaOrigem] = useState("");
+  const [buscaDestino, setBuscaDestino] = useState("");
+  const [achadas, setAchadas] = useState<Crianca[]>([]);
+  const [opcoesDe, setOpcoesDe] = useState<{ crianca: Crianca; turmas: Turma[] } | null>(null);
+  // Criança escolhida pela busca: ao carregar a turma dela, só ela vem marcada.
+  const soEsta = useRef<number | null>(null);
 
   const monitorDa = useMemo(() => new Map(salas.map((s) => [s.id, s.profissional_nome])), [salas]);
   const doDia = useMemo(() => turmasDoDia(turmas, dias, data), [turmas, dias, data]);
   const origem = doDia.find((t) => t.id === origemId) ?? null;
   const destinos = origem ? destinosPossiveis(turmas, origem) : [];
+  const origensFiltradas = filtrarTurmas(doDia, buscaOrigem, monitorDa);
+  const destinosFiltrados = filtrarTurmas(destinos, buscaDestino, monitorDa);
+  const idsDoDia = doDia.map((t) => t.id).join(",");
   const destino = destinos.find((t) => t.id === destinoId) ?? null;
 
   const carregar = useCallback(async () => {
@@ -41,7 +52,10 @@ export default function RealocarDia({ turmas, dias, salas, origemInicial, aoFech
     try {
       const dados = await api.consultaRealocacao(origemId, data);
       setConsulta(dados);
-      setMarcadas(new Set(dados.na_chamada.map((c) => c.crianca)));
+      const so = soEsta.current;
+      soEsta.current = null;
+      const naTurma = dados.na_chamada.map((c) => c.crianca);
+      setMarcadas(new Set(so !== null && naTurma.includes(so) ? [so] : naTurma));
     } catch (e) {
       setConsulta(null);
       setErro(textoDoErro(e));
@@ -52,6 +66,53 @@ export default function RealocarDia({ turmas, dias, salas, origemInicial, aoFech
     setConsulta(null);
     void carregar();
   }, [carregar]);
+
+  // Busca de crianças (nome ou Código V) entre as que têm aula neste dia.
+  useEffect(() => {
+    const termo = buscaOrigem.trim();
+    if (termo.length < 3 || !idsDoDia) {
+      setAchadas([]);
+      return;
+    }
+    let cancelado = false;
+    const espera = setTimeout(() => {
+      api
+        .criancas({ busca: termo, ativo: "true", turmas: idsDoDia.split(",").map(Number) })
+        .then((p) => {
+          if (!cancelado) setAchadas(p.results.slice(0, 8));
+        })
+        .catch(() => {
+          if (!cancelado) setAchadas([]);
+        });
+    }, 300);
+    return () => {
+      cancelado = true;
+      clearTimeout(espera);
+    };
+  }, [buscaOrigem, idsDoDia]);
+
+  function escolherOrigem(turmaId: number, criancaId: number | null = null) {
+    soEsta.current = criancaId;
+    setOrigemId(turmaId);
+    setDestinoId(null);
+    setOpcoesDe(null);
+    setBuscaOrigem("");
+    setBuscaDestino("");
+  }
+
+  async function escolherCrianca(c: Crianca) {
+    setErro(null);
+    try {
+      const dados = await api.presencasDaCrianca(c.id, data);
+      const ids = new Set(dados.aulas.map((a) => a.turma));
+      const turmasDela = doDia.filter((t) => ids.has(t.id));
+      if (turmasDela.length === 0) setErro(`${c.nome} não tem aula neste dia.`);
+      else if (turmasDela.length === 1) escolherOrigem(turmasDela[0].id, c.id);
+      else setOpcoesDe({ crianca: c, turmas: turmasDela });
+    } catch (e) {
+      setErro(textoDoErro(e));
+    }
+  }
 
   function nomeTurma(t: Turma) {
     const monitor = monitorDa.get(t.sala);
@@ -103,7 +164,7 @@ export default function RealocarDia({ turmas, dias, salas, origemInicial, aoFech
     }
   }
 
-  const porHorario = (["D1", "D2"] as const).map((h) => ({ h, lista: doDia.filter((t) => t.horario === h) }));
+  const porHorario = (["D1", "D2"] as const).map((h) => ({ h, lista: origensFiltradas.filter((t) => t.horario === h) }));
 
   return (
     <Modal
@@ -153,8 +214,60 @@ export default function RealocarDia({ turmas, dias, salas, origemInicial, aoFech
         <h3 className="mb-2 font-extrabold">1. De qual turma as crianças saem?</h3>
         {doDia.length === 0 ? (
           <p className="text-sm text-stone-500">Nenhuma turma tem aula neste dia.</p>
+        ) : origem ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-xl border border-marca-600 bg-marca-600 px-3 py-1.5 text-sm font-semibold text-white">{nomeTurma(origem)}</span>
+            <button type="button" onClick={() => setOrigemId(null)} className="text-sm font-semibold text-marca-600 hover:underline">
+              Trocar
+            </button>
+          </div>
         ) : (
           <div className="space-y-2">
+            <input
+              type="search"
+              autoFocus
+              value={buscaOrigem}
+              onChange={(e) => {
+                setBuscaOrigem(e.target.value);
+                setOpcoesDe(null);
+              }}
+              placeholder="Buscar sala, monitor, turma (C1) ou criança..."
+              aria-label="Buscar a turma de origem"
+              className={BUSCA_CSS}
+            />
+            {achadas.length > 0 && (
+              <div>
+                <p className="mb-1 text-xs font-bold uppercase tracking-wide text-stone-500">Crianças</p>
+                <ul className="divide-y divide-stone-100 rounded-xl border border-borda">
+                  {achadas.map((c) => (
+                    <li key={c.id} className="px-3 py-1.5">
+                      <button type="button" onClick={() => void escolherCrianca(c)} className="w-full text-left text-sm hover:text-marca-600">
+                        <span className="font-semibold">{c.nome}</span>
+                        <span className="text-stone-500"> · Código V {c.codigo_v}</span>
+                      </button>
+                      {opcoesDe?.crianca.id === c.id && (
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                          <span className="text-stone-500">Ela tem duas aulas hoje. De qual turma sai?</span>
+                          {opcoesDe.turmas.map((t) => (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() => escolherOrigem(t.id, c.id)}
+                              className="rounded-lg border border-borda px-2 py-1 font-semibold hover:bg-stone-100"
+                            >
+                              {nomeTurma(t)}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {origensFiltradas.length === 0 && achadas.length === 0 && (
+              <p className="text-sm text-stone-500">Nada encontrado com “{buscaOrigem.trim()}”.</p>
+            )}
             {porHorario.filter((g) => g.lista.length > 0).map((g) => (
               <div key={g.h}>
                 <p className="mb-1 text-xs font-bold uppercase tracking-wide text-stone-500">{nomeDoHorario(g.h)}</p>
@@ -164,10 +277,7 @@ export default function RealocarDia({ turmas, dias, salas, origemInicial, aoFech
                       key={t.id}
                       type="button"
                       aria-pressed={t.id === origemId}
-                      onClick={() => {
-                        setOrigemId(t.id);
-                        setDestinoId(null);
-                      }}
+                      onClick={() => escolherOrigem(t.id)}
                       className={`rounded-xl border px-3 py-1.5 text-sm font-semibold ${
                         t.id === origemId ? "border-marca-600 bg-marca-600 text-white" : "border-borda bg-white text-stone-700 hover:bg-stone-100"
                       }`}
@@ -241,11 +351,23 @@ export default function RealocarDia({ turmas, dias, salas, origemInicial, aoFech
       {origem && (
         <section>
           <h3 className="mb-2 font-extrabold">3. Para qual turma?</h3>
+          {destinos.length > 0 && (
+            <input
+              type="search"
+              value={buscaDestino}
+              onChange={(e) => setBuscaDestino(e.target.value)}
+              placeholder="Buscar sala, monitor ou turma de destino..."
+              aria-label="Buscar a turma de destino"
+              className={BUSCA_CSS}
+            />
+          )}
           {destinos.length === 0 ? (
             <p className="text-sm text-stone-500">Não há outra turma neste dia.</p>
+          ) : destinosFiltrados.length === 0 ? (
+            <p className="text-sm text-stone-500">Nenhuma turma encontrada com “{buscaDestino.trim()}”.</p>
           ) : (
             <ul className="grid gap-2 sm:grid-cols-2">
-              {destinos.map((t) => {
+              {destinosFiltrados.map((t) => {
                 const vagas = t.capacidade - (t.ocupadas ?? 0);
                 const escolhida = t.id === destinoId;
                 return (

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { destinosPossiveis, proximaAulaDaTurma } from "./realocacao.ts";
+import { destinosPossiveis, filtrarTurmas, proximaAulaDaTurma } from "./realocacao.ts";
 import type { DiaTurma, Turma } from "./tipos.ts";
 
 const DIAS: DiaTurma[] = ["A", "B", "C", "D", "E"].map((letra, i) => ({ letra, dia_semana: i + 1 }));
@@ -27,4 +27,15 @@ test("destinosPossiveis: mesmo dia, mesmo horário primeiro, mais vagas antes", 
     turma(5, "Xadrez", "D", "D1", 0),
   ];
   assert.deepEqual(destinosPossiveis(lista, origem).map((t) => t.sala_nome), ["Música", "Arte", "Dança"]);
+});
+
+test("filtrarTurmas: por sala, monitor ou código, sem ligar para acentos", () => {
+  const lista = [turma(1, "Música Daniel", "C", "D1"), turma(2, "Ateliê Alice", "C", "D2"), turma(3, "Dança", "C", "D1")];
+  const monitores = new Map<number, string | null>([[1, "Daniel Souza"], [2, "Alice Lima"], [3, null]]);
+  const nomes = (busca: string) => filtrarTurmas(lista, busca, monitores).map((t) => t.sala_nome);
+  assert.deepEqual(nomes(""), ["Música Daniel", "Ateliê Alice", "Dança"]);
+  assert.deepEqual(nomes("atelie"), ["Ateliê Alice"]);
+  assert.deepEqual(nomes("souza"), ["Música Daniel"]);
+  assert.deepEqual(nomes("c1"), ["Música Daniel", "Dança"]);
+  assert.deepEqual(nomes("danca c1"), ["Dança"]);
 });

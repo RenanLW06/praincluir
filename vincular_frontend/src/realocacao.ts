@@ -1,4 +1,4 @@
-import { diaDaSemanaISO, somarDias } from "./calendario.ts";
+import { codigoTurma, diaDaSemanaISO, somarDias } from "./calendario.ts";
 import type { DiaTurma, Turma } from "./tipos.ts";
 
 /** Próxima data (a partir de hoje, inclusive) em que a turma tem aula. */
@@ -22,4 +22,20 @@ export function destinosPossiveis(turmas: Turma[], origem: Turma): Turma[] {
       Number(b.horario === origem.horario) - Number(a.horario === origem.horario) ||
       vagas(b) - vagas(a) ||
       a.sala_nome.localeCompare(b.sala_nome, "pt-BR"));
+}
+
+function semAcento(texto: string): string {
+  return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+/** Filtra turmas pelo nome da sala, pelo monitor ou pelo código (A1, C2...). Todas as palavras precisam aparecer. */
+export function filtrarTurmas<T extends Pick<Turma, "sala" | "sala_nome" | "letra" | "horario">>(
+  turmas: T[], busca: string, monitorDa: Map<number, string | null>,
+): T[] {
+  const palavras = semAcento(busca).split(/\s+/).filter(Boolean);
+  if (palavras.length === 0) return turmas;
+  return turmas.filter((t) => {
+    const texto = semAcento(`${t.sala_nome} ${monitorDa.get(t.sala) ?? ""} ${codigoTurma(t.letra, t.horario)}`);
+    return palavras.every((p) => texto.includes(p));
+  });
 }
