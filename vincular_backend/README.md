@@ -52,6 +52,11 @@ a matrícula traz `crianca_idade`.
 | **administrador** | tudo: cadastros, matrículas, realocações, planilhas, auditoria; vê telefone |
 | **monitor** | ver as crianças e turmas das suas salas (**sem telefone**), escrever registros das crianças (ocorridos e evoluções) e o diário das suas salas (a presença é só do administrador) |
 
+**Criança realocada para o monitor** (só naquele dia): ele vê o cadastro básico, as observações importantes
+e as perguntas da matrícula (`so_hoje: true` na API), mas **não** o histórico dela: frequência e registros
+ficam com o monitor da sala dela (ele vê só os registros que ele mesmo escrever). No dia seguinte ela some
+da lista dele.
+
 O monitor é ligado às turmas pela sala (`sala.profissional`).
 
 ## Endpoints principais
@@ -68,7 +73,8 @@ O monitor é ligado às turmas pela sala (`sala.profissional`).
 | `/api/criancas/{id}/historico/` | histórico completo da criança (admin) |
 | `/api/salas/`, `/api/dias-turma/`, `/api/turmas/` | estrutura; a turma mostra `ocupadas`. Sala: nome único e monitor ativo. Turma: depois de criada só muda a `capacidade` (nunca abaixo das matrículas ativas); com matrículas/presenças não pode ser excluída |
 | `/api/matriculas/` | matrícula (criança precisa estar ativa); encerre com `PATCH {"data_fim": "..."}`; `?ativa=1` |
-| `/api/realocacoes/` | realocação de um dia (somente administrador) |
+| `/api/realocacoes/` | realocação de um dia (somente administrador); `DELETE` desfaz |
+| `/api/realocacoes/rapida/` | (admin) **GET** `?turma_origem=&data=`: quem está na chamada da turma e quem já saiu dela no dia. **POST** `{turma_origem, turma_destino, criancas?, data?}`: leva todas (ou só as escolhidas) para outra turma só nesse dia (padrão: hoje); quem já estava realocado para a origem segue junto |
 | `/api/criancas/{id}/presencas/?data=AAAA-MM-DD&ano=AAAA` | **GET** presença pela criança: salas (matrículas ativas), aulas da data com a situação, histórico do ano e resumo (frequência) |
 | `/api/criancas/{id}/presencas/` | **POST** (só administrador) `{"data": "...", "turma": 1, "situacao": "ausente_justificada", "justificativa": "..."}` marca uma aula da criança; sem `turma`, marca todas as aulas dela na data |
 | `/api/criancas/?search=...&com_salas=1` | lista de crianças com o campo `salas` ("Quarta · C1 · Judô"), para distinguir nomes iguais |

@@ -90,6 +90,20 @@ As cores ficam em `src/index.css` (bloco `@theme`): `marca-*` (vermelho), `fundo
   se estiver vazia, excluir a turma.
 - As regras de matrícula (lotação, mesmo dia, uma atividade em cada horário) são do banco:
   quando algo não encaixa, a mensagem aparece no painel.
+- **⇄ Realocar por um dia** (no topo da tela ou no painel da turma): o monitor faltou e as crianças já estão
+  aqui? Escolha a turma de onde saem, quem vai (todas já vêm marcadas) e a turma de destino (as do mesmo
+  horário e com mais vagas aparecem primeiro). Vale **só naquele dia**: no seguinte cada criança volta para a
+  sala dela sem precisar fazer nada. Na mesma janela dá para **Desfazer** uma realocação.
+
+## Cadastro da criança
+
+- **Observações importantes** (quadro vermelho): saúde e cuidados que todos precisam ver rápido (TEA, TDAH,
+  alergias, sensibilidade a som...). Há atalhos para os casos mais comuns. Aparecem com ⚠ na lista de
+  crianças, na busca e na tela de presença e em destaque no topo da ficha, também para o monitor que recebe a
+  criança realocada.
+- **Sobre a criança**: as perguntas da matrícula (o que gosta, o que não gosta, alguma observação). Não são
+  obrigatórias. Aparecem na ficha.
+- O monitor não vê o histórico (frequência e registros) de uma criança que só foi realocada para a sala dele.
 
 ## Monitores
 

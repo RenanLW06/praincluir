@@ -15,6 +15,7 @@ import type { DiaTurma, Sala, Turma, UsuarioResumo } from "./tipos.ts";
 
 import FormSala from "./SalasFormSala.tsx";
 import PainelTurma from "./SalasPainelTurma.tsx";
+import RealocarDia from "./RealocarDia.tsx";
 import { CAMPO_FILTRO, COR_OCUPACAO, Legenda } from "./SalasUi.tsx";
 import VisaoGeral from "./SalasVisaoGeral.tsx";
 
@@ -47,6 +48,7 @@ export default function TelaSalas() {
   const [salaId, setSalaId] = useState<number | null>(null);
   const [editandoSala, setEditandoSala] = useState<{ sala: Sala | null } | null>(null);
   const [turmaAberta, setTurmaAberta] = useState<number | null>(null);
+  const [realocando, setRealocando] = useState<{ origem?: Turma } | null>(null);
   const [criando, setCriando] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -146,6 +148,14 @@ export default function TelaSalas() {
             <span className="min-w-14 text-center font-bold">{ano}</span>
             <button type="button" onClick={() => setAno(ano + 1)} aria-label="Próximo ano" className="px-3 py-2 text-lg hover:bg-stone-100">›</button>
           </div>
+          <button
+            type="button"
+            onClick={() => setRealocando({})}
+            title="O monitor faltou? Leve as crianças para outra turma só por um dia."
+            className="inline-flex items-center gap-2 rounded-xl border border-borda bg-white px-4 py-2.5 text-sm font-bold text-stone-700 shadow-sm hover:bg-stone-100"
+          >
+            ⇄ Realocar por um dia
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -452,6 +462,19 @@ export default function TelaSalas() {
           dia={diaDaTurma}
           aoFechar={() => setTurmaAberta(null)}
           aoMudar={() => void carregarTurmas()}
+          aoRealocar={() => {
+            setTurmaAberta(null);
+            setRealocando({ origem: turma });
+          }}
+        />
+      )}
+      {realocando && (
+        <RealocarDia
+          turmas={turmas}
+          dias={dias}
+          salas={salas ?? []}
+          origemInicial={realocando.origem}
+          aoFechar={() => setRealocando(null)}
         />
       )}
     </div>

@@ -37,7 +37,7 @@ def _turma_resumida(turma):
     }
 
 
-def _presencas_da_crianca(crianca, turmas, data, ano):
+def _presencas_da_crianca(crianca, turmas, data, ano, com_historico=True):
     """Monta a visão de presença de uma criança (só com as turmas que o usuário alcança)."""
     turmas = turmas.select_related("sala", "letra")
     matriculas = (
@@ -73,6 +73,8 @@ def _presencas_da_crianca(crianca, turmas, data, ano):
         .select_related("turma__sala", "turma__letra", "registrado_por")
         .order_by("-data", "turma__horario")
     )
+    if not com_historico:  # criança só realocada para o monitor: nada do histórico dela
+        historico = historico.none()
     resumo = {"aulas": 0, "presente": 0, "atrasado": 0, "ausente": 0, "ausente_justificada": 0}
     registros = []
     for p in historico:
@@ -88,11 +90,13 @@ def _presencas_da_crianca(crianca, turmas, data, ano):
     resumo["frequencia"] = round(100 * contadas / resumo["aulas"]) if resumo["aulas"] else None
 
     return {
-        "crianca": {"id": crianca.pk, "nome": crianca.nome, "codigo_v": crianca.codigo_v, "ativo": crianca.ativo},
+        "crianca": {"id": crianca.pk, "nome": crianca.nome, "codigo_v": crianca.codigo_v, "ativo": crianca.ativo,
+                    "observacoes_importantes": crianca.observacoes_importantes},
         "data": data.isoformat(),
         "ano": ano,
         "turmas": [{**_turma_resumida(m.turma), "data_inicio": m.data_inicio.isoformat()} for m in matriculas],
         "aulas": aulas,
         "historico": registros,
         "resumo": resumo,
+        "com_historico": com_historico,
     }

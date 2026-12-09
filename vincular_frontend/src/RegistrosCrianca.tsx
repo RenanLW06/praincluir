@@ -98,7 +98,7 @@ function FormRegistro({ inicial, salvando, aoSalvar, aoCancelar }: {
 
 /** Registros da criança (ocorridos e evoluções): monitor e administrador escrevem. */
 export default function RegistrosCrianca({ crianca, aoFechar }: {
-  crianca: { id: number; nome: string };
+  crianca: { id: number; nome: string; so_hoje?: boolean };
   aoFechar: () => void;
 }) {
   const { sessao } = useAuth();
@@ -166,6 +166,12 @@ export default function RegistrosCrianca({ crianca, aoFechar }: {
     <Modal titulo={`Registros de ${crianca.nome}`} subtitulo="Ocorridos e evoluções, escritos por monitores e pela coordenação." aoFechar={aoFechar}>
       {erro && <Aviso tipo="erro" aoFechar={() => setErro(null)}>{erro}</Aviso>}
       {aviso && <Aviso tipo="ok" aoFechar={() => setAviso(null)}>{aviso}</Aviso>}
+      {crianca.so_hoje && (
+        <p className="rounded-xl border border-amarelo-200 bg-amarelo-50 px-4 py-3 text-sm text-stone-700">
+          Criança realocada para a sua sala só hoje: você pode registrar o que aconteceu hoje, mas o histórico
+          dela fica com o monitor da sala dela. Aqui aparecem só os registros que você escreveu.
+        </p>
+      )}
 
       <section className="rounded-2xl border border-laranja-200 bg-laranja-50/60 p-4">
         <h3 className="mb-3 font-bold text-stone-800">Novo registro</h3>

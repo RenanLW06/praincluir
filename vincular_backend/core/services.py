@@ -1,5 +1,6 @@
 from django.db import connection
 from django.db.models import Q
+from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from .calendario import erro_dia_da_turma
@@ -15,14 +16,28 @@ def turmas_do_usuario(usuario):
     return turmas.filter(sala__profissional=usuario)
 
 
+def _q_matriculada_com(usuario):
+    return Q(matriculas__data_fim__isnull=True, matriculas__turma__sala__profissional=usuario)
+
+
 def criancas_visiveis(usuario):
-    """Monitor vê as crianças matriculadas (ou realocadas) nas suas turmas."""
+    """Monitor vê as crianças matriculadas nas suas turmas e as realocadas para elas hoje
+    (a realocação vale só no dia: depois a criança volta para a sala dela)."""
     if eh_administrador(usuario):
         return Crianca.objects.all()
     return Crianca.objects.filter(
-        Q(matriculas__data_fim__isnull=True, matriculas__turma__sala__profissional=usuario)
-        | Q(realocacoes__turma_destino__sala__profissional=usuario)
+        _q_matriculada_com(usuario)
+        | Q(realocacoes__turma_destino__sala__profissional=usuario,
+            realocacoes__data=timezone.localdate())
     ).distinct()
+
+
+def criancas_do_usuario(usuario):
+    """Crianças cujo histórico (registros, frequência) o usuário pode ver: todas para o
+    administrador; para o monitor, só as matriculadas nas salas dele (não as realocadas)."""
+    if eh_administrador(usuario):
+        return Crianca.objects.all()
+    return Crianca.objects.filter(_q_matriculada_com(usuario)).distinct()
 
 
 def lista_chamada(turma_id, data):

@@ -3,6 +3,7 @@ import mimetypes
 import re
 from collections import defaultdict
 
+from django.db import transaction
 from django.db.models import Count, Exists, Max, Min, OuterRef, Q
 from django.http import FileResponse, Http404, HttpResponse
 from django.utils import timezone
@@ -22,13 +23,21 @@ from ..serializers import (
     DiaTurmaSerializer,
     MatriculaSerializer,
     PresencaDaCriancaEntradaSerializer,
+    RealocacaoRapidaSerializer,
     RealocacaoSerializer,
     SalaSerializer,
     TurmaSerializer,
     UsuarioSerializer,
     idade_hoje,
 )
-from ..services import criancas_visiveis, esta_na_chamada, turmas_do_usuario, validar_data_da_turma
+from ..services import (
+    criancas_do_usuario,
+    criancas_visiveis,
+    esta_na_chamada,
+    lista_chamada,
+    turmas_do_usuario,
+    validar_data_da_turma,
+)
 from .auditoria import _filtro_auditoria_da_crianca, _pagina_de_auditoria
 from .base import NOMES_DIAS_CURTOS, BaseViewSet, _data_da_query
 from .presenca import _presencas_da_crianca
@@ -64,9 +73,13 @@ class CriancaViewSet(BaseViewSet):
         if distrito:  # "sem" = crianças sem distrito no cadastro
             consulta = consulta.filter(relatorios._q_distrito(distrito, prefixo=""))
         turmas = [t for t in (self.request.query_params.get("turma") or "").split(",") if t.strip().isdigit()]
-        if turmas:  # quem está matriculado nessas turmas (ex.: a turma do horário, na tela do monitor)
-            consulta = consulta.filter(matriculas__data_fim__isnull=True,
-                                       matriculas__turma_id__in=[int(t) for t in turmas]).distinct()
+        if turmas:  # quem está nessas turmas (ex.: a turma do horário, na tela do monitor),
+            # incluindo as realocadas para elas hoje
+            ids = [int(t) for t in turmas]
+            consulta = consulta.filter(
+                Q(matriculas__data_fim__isnull=True, matriculas__turma_id__in=ids)
+                | Q(realocacoes__turma_destino_id__in=ids, realocacoes__data=timezone.localdate())
+            ).distinct()
         sala = self.request.query_params.get("sala")
         if sala and sala.isdigit():  # quem está hoje numa sala (para os crachás, por exemplo)
             consulta = consulta.filter(matriculas__data_fim__isnull=True, matriculas__turma__sala_id=int(sala)).distinct()
@@ -149,12 +162,14 @@ class CriancaViewSet(BaseViewSet):
             dia = NOMES_DIAS_CURTOS.get(m.turma.letra.dia_semana, m.turma.letra_id)
             salas[m.crianca_id].append(f"{dia} · {m.turma.codigo} · {m.turma.sala.nome}")
         cabecalhos = ["Nome", "Código V", "Nascimento", "Idade", "Responsável", "Telefone",
-                      "Código RM", "Distrito", "Salas", "Situação"]
+                      "Código RM", "Distrito", "Salas", "Situação", "Observações importantes",
+                      "Gosta", "Não gosta", "Observação"]
 
         def linha(c):
             return [c.nome, c.codigo_v, c.data_nascimento, idade_hoje(c.data_nascimento), c.responsavel or "",
                     c.telefone or "", c.codigo_rm or "", (c.distrito or "").strip(), " | ".join(salas[c.pk]),
-                    "ativa" if c.ativo else "desligada"]
+                    "ativa" if c.ativo else "desligada", c.observacoes_importantes or "", c.gosta or "",
+                    c.nao_gosta or "", c.observacao or ""]
 
         abas = [("Crianças", cabecalhos, [linha(c) for c in criancas])]
         por_distrito = defaultdict(list)
@@ -292,7 +307,9 @@ class CriancaViewSet(BaseViewSet):
             data = _data_da_query(request, padrao=timezone.localdate())
         ano = request.query_params.get("ano")
         ano = int(ano) if ano and ano.isdigit() else data.year
-        return Response(_presencas_da_crianca(crianca, turmas, data, ano))
+        # Criança só realocada para o monitor (não é das salas dele): sem histórico de frequência.
+        com_historico = criancas_do_usuario(request.user).filter(pk=crianca.pk).exists()
+        return Response(_presencas_da_crianca(crianca, turmas, data, ano, com_historico=com_historico))
 
 
 class SalaViewSet(BaseViewSet):
@@ -345,7 +362,8 @@ class MatriculaViewSet(BaseViewSet):
 
 
 class RealocacaoViewSet(BaseViewSet):
-    queryset = Realocacao.objects.select_related("crianca")
+    queryset = Realocacao.objects.select_related(
+        "crianca", "turma_origem__sala", "turma_destino__sala").order_by("crianca__nome")
     serializer_class = RealocacaoSerializer
     permission_classes = [EhAdministrador]
     filterset_fields = {"crianca": ["exact"], "turma_origem": ["exact"], "turma_destino": ["exact"],
@@ -353,3 +371,70 @@ class RealocacaoViewSet(BaseViewSet):
 
     def perform_create(self, serializer):
         serializer.save(realizada_por=self.request.user)
+
+    @action(detail=False, methods=["get", "post"])
+    def rapida(self, request):
+        """GET `?turma_origem=&data=`: quem está na chamada da turma nesse dia (o que dá para
+        realocar) e as realocações que já saíram dela nesse dia (para desfazer).
+
+        Realocação de um dia (o monitor faltou, a sala está fechada...).
+
+        POST {turma_origem, turma_destino, criancas?: [ids], data?: hoje}. Sem `criancas`, leva
+        todas as crianças que estão na chamada da turma de origem nesse dia. Vale só para essa
+        data: no dia seguinte cada criança volta a aparecer na sala dela.
+        Quem já estava realocado para a turma de origem é levado junto (a realocação dele passa
+        a apontar para o destino; se o destino for a sala dele, a realocação é desfeita).
+        """
+        if request.method == "GET":
+            entrada = RealocacaoRapidaSerializer(data=request.query_params, partial=True)
+            entrada.is_valid(raise_exception=True)
+            origem = entrada.validated_data.get("turma_origem")
+            if origem is None:
+                raise serializers.ValidationError({"turma_origem": ["Informe a turma."]})
+            data = entrada.validated_data.get("data") or timezone.localdate()
+            saidas = self.get_queryset().filter(turma_origem=origem, data=data)
+            return Response({
+                "data": data.isoformat(),
+                "na_chamada": lista_chamada(origem.pk, data),
+                "realocadas": RealocacaoSerializer(saidas, many=True).data,
+            })
+        entrada = RealocacaoRapidaSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        dados = entrada.validated_data
+        origem, destino, data = dados["turma_origem"], dados["turma_destino"], dados["data"]
+        if origem.pk == destino.pk:
+            raise serializers.ValidationError({"turma_destino": ["Escolha outra turma."]})
+        validar_data_da_turma(origem, data, "data")
+        validar_data_da_turma(destino, data, "turma_destino")
+
+        na_chamada = {item["crianca"]: item for item in lista_chamada(origem.pk, data)}
+        pedidas = dados.get("criancas")
+        if pedidas is None:
+            pedidas = list(na_chamada)
+        fora = [c for c in pedidas if c not in na_chamada]
+        if fora:
+            raise serializers.ValidationError(
+                {"criancas": ["Há crianças que não estão na chamada desta turma neste dia."]})
+        if not pedidas:
+            raise serializers.ValidationError({"criancas": ["Não há crianças nesta turma neste dia."]})
+
+        realocadas, voltaram = [], []
+        with transaction.atomic():
+            for crianca_id in pedidas:
+                item = na_chamada[crianca_id]
+                if item["realocada"]:  # já estava aqui por realocação: segue para o destino
+                    anterior = Realocacao.objects.get(crianca_id=crianca_id, turma_destino=origem, data=data)
+                    if anterior.turma_origem_id == destino.pk:
+                        anterior.delete()
+                        voltaram.append(item["nome"])
+                        continue
+                    anterior.turma_destino = destino
+                    anterior.realizada_por = request.user
+                    anterior.save(update_fields=["turma_destino", "realizada_por"])
+                else:
+                    Realocacao.objects.create(crianca_id=crianca_id, turma_origem=origem,
+                                              turma_destino=destino, data=data,
+                                              realizada_por=request.user)
+                realocadas.append(item["nome"])
+        return Response({"realocadas": realocadas, "voltaram": voltaram, "data": data.isoformat()},
+                        status=201)

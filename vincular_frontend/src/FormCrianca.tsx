@@ -4,7 +4,8 @@ import type { FormEvent, ReactNode } from "react";
 import { api, carregarFoto, ErroApi, textoDoErro } from "./api.ts";
 import { hojeISO } from "./calendario.ts";
 import {
-  camposAlterados, errosDosCampos, formDe, formVazio, montarMultipart, validarForm,
+  acrescentarObservacao, camposAlterados, errosDosCampos, formDe, formVazio, montarMultipart,
+  SUGESTOES_IMPORTANTES, validarForm,
 } from "./criancaForm.ts";
 import type { CampoForm, ErrosForm, FormCrianca as Form } from "./criancaForm.ts";
 import type { Crianca } from "./tipos.ts";
@@ -310,6 +311,53 @@ export default function FormCrianca({ crianca, aoFechar, aoSalvar }: Props) {
               />
             </Campo>
           </div>
+
+          <fieldset className="rounded-xl border-2 border-red-200 bg-red-50/40 p-4">
+            <legend className="px-1 text-sm font-bold text-red-800">⚠ Observações importantes</legend>
+            <p className="mb-2 text-xs text-stone-600">
+              Saúde e cuidados que todos precisam saber rápido (TEA, TDAH, alergias, sensibilidade a som...).
+              Aparece em destaque na ficha, nas listas e na presença.
+            </p>
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              {SUGESTOES_IMPORTANTES.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => alterar("observacoes_importantes", acrescentarObservacao(form.observacoes_importantes, s))}
+                  className="rounded-full border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-800 hover:bg-red-100"
+                >
+                  + {s}
+                </button>
+              ))}
+            </div>
+            <textarea
+              rows={2}
+              aria-label="Observações importantes"
+              className={CAMPO_CSS}
+              value={form.observacoes_importantes}
+              placeholder="Ex.: TEA; hipersensível a som; alergia a amendoim"
+              onChange={(e) => alterar("observacoes_importantes", e.target.value)}
+            />
+            {erros.observacoes_importantes && <p className="mt-1 text-xs text-red-600">{erros.observacoes_importantes}</p>}
+          </fieldset>
+
+          <fieldset className="rounded-xl border border-stone-200 p-4">
+            <legend className="px-1 text-sm font-bold text-stone-700">Sobre a criança</legend>
+            <p className="mb-3 text-xs text-stone-500">
+              Pergunte ao responsável na hora da matrícula. Não são obrigatórias, mas ajudam muito o monitor.
+            </p>
+            <div className="space-y-3">
+              <Campo rotulo="O que a criança gosta?" erro={erros.gosta}>
+                <textarea rows={2} className={CAMPO_CSS} value={form.gosta} onChange={(e) => alterar("gosta", e.target.value)} />
+              </Campo>
+              <Campo rotulo="O que a criança não gosta?" erro={erros.nao_gosta}>
+                <textarea rows={2} className={CAMPO_CSS} value={form.nao_gosta} onChange={(e) => alterar("nao_gosta", e.target.value)} />
+              </Campo>
+              <Campo rotulo="Alguma observação específica sobre ela?" erro={erros.observacao}>
+                <textarea rows={2} className={CAMPO_CSS} value={form.observacao} onChange={(e) => alterar("observacao", e.target.value)} />
+              </Campo>
+            </div>
+          </fieldset>
 
           {editando && (
             <fieldset className="rounded-xl border border-stone-200 p-4">

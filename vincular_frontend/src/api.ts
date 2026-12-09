@@ -1,5 +1,6 @@
 import { mensagemDeErro } from "./erros.ts";
 import type {
+  ConsultaRealocacao,
   Crianca, DiaTurma, GrupoDuplicadas, ResultadoConciliacao, ResultadoDesligarEmLote, ResultadoJuncao, Matricula, Pagina, RegistroAuditoria, ResultadoImportacao, ResultadoMatriculas,
   PaginaDiario, PresencasDaCrianca, RegistroCrianca, ResumoOperacao, TipoRegistro, Sala, Sessao, Situacao, Turma, UsuarioResumo, Acesso, DadosAcesso,
 } from "./tipos.ts";
@@ -467,6 +468,24 @@ export const api = {
 
   encerrarMatricula(id: number, dataFim: string): Promise<Matricula> {
     return requisicao<Matricula>(`/matriculas/${id}/`, { metodo: "PATCH", corpo: { data_fim: dataFim } });
+  },
+
+  // ------------------------------------------------ realocação de um dia
+  /** Quem está na chamada da turma no dia e quem já saiu dela realocado. */
+  consultaRealocacao(turmaOrigem: number, data: string): Promise<ConsultaRealocacao> {
+    return requisicao<ConsultaRealocacao>(`/realocacoes/rapida/?turma_origem=${turmaOrigem}&data=${data}`);
+  },
+
+  /** Leva as crianças (todas, se `criancas` vier vazio) para outra turma só nesse dia. */
+  realocarNoDia(turmaOrigem: number, turmaDestino: number, data: string, criancas?: number[]): Promise<{ realocadas: string[]; voltaram: string[] }> {
+    return requisicao("/realocacoes/rapida/", {
+      metodo: "POST",
+      corpo: { turma_origem: turmaOrigem, turma_destino: turmaDestino, data, ...(criancas ? { criancas } : {}) },
+    });
+  },
+
+  desfazerRealocacao(id: number): Promise<null> {
+    return requisicao<null>(`/realocacoes/${id}/`, { metodo: "DELETE" });
   },
 
   /** Só para desfazer uma matrícula feita por engano (sem presenças registradas). */

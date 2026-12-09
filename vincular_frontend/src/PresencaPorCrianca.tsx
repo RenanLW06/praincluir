@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 
+import { SeloCuidado } from "./CuidadosCrianca.tsx";
 import { api, ErroApi, lerSessao, textoDoErro } from "./api.ts";
 import { codigoTurma, dataValida, formatarData, hojeISO, nomeDoDia, nomeDoHorario } from "./calendario.ts";
 import { aplicarNaTela, enfileirar, enviarFila, pendentesDe } from "./filaOffline.ts";
@@ -242,6 +243,7 @@ function BuscaCrianca({ aoEscolher, campoRef }: { aoEscolher: (c: Crianca) => vo
                   <Iniciais nome={c.nome} foto={c.foto} tamanho="h-9 w-9" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold text-stone-800">{c.nome}</span>
+                    <SeloCuidado texto={c.observacoes_importantes} />
                     <span className="block text-xs text-stone-500">
                       Código V: {c.codigo_v}
                       {c.idade !== null && ` · ${c.idade} anos`}
@@ -571,6 +573,12 @@ export default function PresencaPorCrianca() {
                 </p>
               </div>
             </div>
+            {dados.crianca.observacoes_importantes && (
+              <p role="note" className="mt-3 rounded-xl border-2 border-red-300 bg-red-50 px-3 py-2 font-semibold text-red-900">
+                <span className="mr-1 text-xs font-extrabold uppercase tracking-wide text-red-700">⚠ Observações importantes:</span>
+                {dados.crianca.observacoes_importantes}
+              </p>
+            )}
             <div className="mt-4">
               <p className="mb-2 text-xs font-bold uppercase tracking-wide text-stone-500">Salas</p>
               {dados.turmas.length === 0 ? (

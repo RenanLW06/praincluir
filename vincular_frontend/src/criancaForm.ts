@@ -9,6 +9,10 @@ export interface FormCrianca {
   telefone: string;
   codigo_rm: string;
   distrito: string;
+  gosta: string;
+  nao_gosta: string;
+  observacao: string;
+  observacoes_importantes: string;
   ativo: boolean;
 }
 
@@ -23,6 +27,10 @@ export const ROTULOS_CAMPOS: Record<string, string> = {
   telefone: "Telefone",
   codigo_rm: "Código RM",
   distrito: "Distrito",
+  gosta: "O que a criança gosta",
+  nao_gosta: "O que a criança não gosta",
+  observacao: "Observação sobre a criança",
+  observacoes_importantes: "Observações importantes",
   ativo: "Situação",
   foto: "Foto",
 };
@@ -32,13 +40,31 @@ export const ROTULOS_CAMPOS: Record<string, string> = {
 // vindas da importação podem estar incompletas.
 export const OBRIGATORIOS_CADASTRO: CampoForm[] = ["nome", "data_nascimento", "responsavel", "telefone"];
 export const OBRIGATORIOS_EDICAO: CampoForm[] = ["nome"];
-const OPCIONAIS: CampoForm[] = ["data_nascimento", "responsavel", "telefone", "codigo_rm", "distrito"];
-const TEXTOS: CampoForm[] = ["nome", "data_nascimento", "codigo_v", "responsavel", "telefone", "codigo_rm", "distrito"];
+// Perguntas da matrícula e observações importantes (saúde): opcionais, texto livre.
+export const CAMPOS_SOBRE: CampoForm[] = ["gosta", "nao_gosta", "observacao", "observacoes_importantes"];
+const OPCIONAIS: CampoForm[] = ["data_nascimento", "responsavel", "telefone", "codigo_rm", "distrito", ...CAMPOS_SOBRE];
+const TEXTOS: CampoForm[] = [
+  "nome", "data_nascimento", "codigo_v", "responsavel", "telefone", "codigo_rm", "distrito", ...CAMPOS_SOBRE,
+];
+
+/** Atalhos para as observações importantes (o administrador pode escrever outras). */
+export const SUGESTOES_IMPORTANTES = [
+  "TEA", "TDAH", "Hipersensível a som", "Alergia a amendoim", "Epilepsia", "Asma", "Diabetes",
+  "Toma medicação", "Não pode correr", "Restrição alimentar",
+];
+
+/** Acrescenta uma observação à lista (separada por "; "), sem repetir. */
+export function acrescentarObservacao(atual: string, nova: string): string {
+  const itens = atual.split(/\s*[;\n]\s*/).map((i) => i.trim()).filter(Boolean);
+  if (itens.some((i) => i.toLowerCase() === nova.toLowerCase())) return atual;
+  return [...itens, nova].join("; ");
+}
 
 export function formVazio(): FormCrianca {
   return {
     nome: "", data_nascimento: "", codigo_v: "", responsavel: "",
-    telefone: "", codigo_rm: "", distrito: "", ativo: true,
+    telefone: "", codigo_rm: "", distrito: "",
+    gosta: "", nao_gosta: "", observacao: "", observacoes_importantes: "", ativo: true,
   };
 }
 
@@ -51,6 +77,10 @@ export function formDe(c: Crianca): FormCrianca {
     telefone: c.telefone ?? "",
     codigo_rm: c.codigo_rm ?? "",
     distrito: c.distrito ?? "",
+    gosta: c.gosta ?? "",
+    nao_gosta: c.nao_gosta ?? "",
+    observacao: c.observacao ?? "",
+    observacoes_importantes: c.observacoes_importantes ?? "",
     ativo: c.ativo,
   };
 }
