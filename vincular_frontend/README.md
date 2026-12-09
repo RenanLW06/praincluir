@@ -92,7 +92,9 @@ As cores ficam em `src/index.css` (bloco `@theme`): `marca-*` (vermelho), `fundo
   quando algo não encaixa, a mensagem aparece no painel.
 - **⇄ Realocar por um dia** (no topo da tela ou no painel da turma): o monitor faltou e as crianças já estão
   aqui? Escolha a turma de onde saem, quem vai (todas já vêm marcadas) e a turma de destino (as do mesmo
-  horário e com mais vagas aparecem primeiro). Vale **só naquele dia**: no seguinte cada criança volta para a
+  horário e com mais vagas aparecem primeiro). Como são muitas salas, cada passo tem uma **busca**: na origem
+  ela acha a sala, o monitor, a turma (ex.: C2) ou a **criança** (nome ou Código V); escolhendo a criança, a
+  turma dela já é selecionada e só ela vem marcada. No destino, a busca acha a sala, o monitor ou a turma. Vale **só naquele dia**: no seguinte cada criança volta para a
   sala dela sem precisar fazer nada. Na mesma janela dá para **Desfazer** uma realocação.
 
 ## Cadastro da criança
